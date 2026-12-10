@@ -1,9 +1,8 @@
 # scripts
 
-Host-side operational tooling: workstation provisioning and updates, benchmarking,
-agent-tooling checks and the documentation gates. Almost entirely shell, apart from the
-documentation gates in `docs/`, the OpenCode agent generator in `agents/`, one reporter in
-`utils/`, and the llama.cpp throughput benchmark in `benchmark/`.
+Host-side operational tooling: workstation provisioning and updates, agent-tooling checks
+and the documentation gates. Almost entirely shell, apart from the documentation gates in
+`docs/`, the OpenCode agent generator in `agents/`, and one reporter in `utils/`.
 
 Nothing here is imported by other Python code in the tree; the dependency runs the other
 way. The Python scripts import `common.output.Printer` for their status lines, after
@@ -46,10 +45,9 @@ rendered from it.
 ## Entry points
 
 ```bash
-./scripts/benchmark/benchmark_gpu.sh   # no make wrapper, by design
-make update                            # scripts/update/update_python.sh
-make agent-preflight                   # scripts/agents/preflight-scan.sh
-make quality                           # the gates under scripts/docs/
+make update            # scripts/update/update_python.sh
+make agent-preflight   # scripts/agents/preflight-scan.sh
+make quality           # the gates under scripts/docs/
 ```
 
 ## Where the real docs live

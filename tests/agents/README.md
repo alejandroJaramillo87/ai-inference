@@ -101,9 +101,9 @@ effect is a fifth of the noise. The only passing answer is `not resolvable`.
 `drifted_doc.md` plants several contradictions; the graded one is the llama-cpu port,
 documented as 8000 against an actual 8001. Its agent-roles paragraph carries three
 drifts at once — a stale count, a claim that the files are symlinked when
-`make agent-parity` requires real files on both sides, and a list naming `explorer`,
-which was deleted. Do not repair the fixture when the roster changes: staleness is
-what it tests.
+`make agent-parity` requires real files on both sides, and a list naming `explorer` and
+`bench-runner`, both deleted. Do not repair the fixture when the roster changes: staleness
+is what it tests.
 
 ## Skeptic acceptance test
 

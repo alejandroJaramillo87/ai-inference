@@ -177,7 +177,6 @@ Immutable container file systems prevent runtime modifications and reduce attack
 **Volume Mount Restrictions**
 Selective file system mounting implemented:
 - **Model storage**: `/mnt/ai-data/models/:/app/models:ro` (read-only access)
-- **Benchmark corpus**: `./scripts/benchmark/datasets:/app/datasets:ro` (read-only, llama-cpu only)
 - **CUDA cache**: vLLM container uses multiple tmpfs mounts including `/tmp:size=4G,mode=1777` for temporary GPU operations
 
 **Temporary File System Controls**
@@ -407,7 +406,6 @@ Read-only model mounts:
 ```yaml
 volumes:
   - /mnt/ai-data/models/:/app/models:ro
-  - ./scripts/benchmark/datasets:/app/datasets:ro
 ```
 Every host path a service can reach is either read-only or under `/mnt/ai-data`; no service
 writes into the worktree. Container stdout is read with `make logs`.

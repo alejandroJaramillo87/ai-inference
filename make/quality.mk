@@ -184,8 +184,7 @@ endif
 
 # Hardware tier for `make quality-full`. smoke is the before-every-session tier: under five
 # minutes, no model downloads, temporary-directory writes only. full may allocate
-# near-capacity VRAM and load real models, so it is opt-in -- a gate nobody will run is not
-# a gate.
+# near-capacity VRAM, so it is opt-in -- a gate nobody will run is not a gate.
 #
 # Deliberately not named TIER. make/agents.mk already owns that variable with a different
 # accepted set (sandbox|full) and a `?=` default; a second `?=` in this file would win by
@@ -218,7 +217,7 @@ else
 	@case "$(HW)" in \
 	  smoke|full) ;; \
 	  *) printf '[ERROR] quality-full: unknown HW: %s\n' "$(HW)"; \
-	     printf '  Accepted: smoke (under five minutes, default), full (near-capacity VRAM, real models)\n'; \
+	     printf '  Accepted: smoke (under five minutes, default), full (near-capacity VRAM)\n'; \
 	     printf '  Command: make quality-full HW=full\n'; \
 	     exit 1;; \
 	esac
@@ -234,7 +233,7 @@ else
 	$(MAKE) test
 	$(RUN_PY) pytest -m hw_smoke -v
 	@if [ "$(HW)" = full ]; then \
-	  printf '[RUN] hardware full tier: near-capacity VRAM and real model loads\n'; \
+	  printf '[RUN] hardware full tier: near-capacity VRAM\n'; \
 	  $(RUN_PY) pytest -m hw_full -v; \
 	fi
 endif
@@ -256,7 +255,7 @@ else
 	@case "$(HW)" in \
 	  smoke|full) ;; \
 	  *) printf '[ERROR] hardware-tests: unknown HW: %s\n' "$(HW)"; \
-	     printf '  Accepted: smoke (under five minutes, default), full (near-capacity VRAM, real models)\n'; \
+	     printf '  Accepted: smoke (under five minutes, default), full (near-capacity VRAM)\n'; \
 	     printf '  Command: make hardware-tests HW=full\n'; \
 	     exit 1;; \
 	esac

@@ -139,7 +139,7 @@ echo "Verification:"
 uv run --no-sync python - <<'EOF'
 import sys
 # The core dependencies in pyproject.toml, by import name.
-packages = ["torch", "torchvision", "datasets", "matplotlib", "numpy", "requests", "tqdm"]
+packages = ["torch", "torchvision"]
 failed = []
 for pkg in packages:
     try:

@@ -16,14 +16,6 @@ dependencies = [
     # torchaudio dropped: unused in the codebase and no release past 2.11 (torch is 2.13).
     "torch==2.13.0",
     "torchvision==0.28.0",
-
-    # scripts/benchmark/server-bench.py, the llama.cpp throughput benchmark the two
-    # benchmark scripts drive on the host
-    "datasets==5.0.0",
-    "matplotlib==3.11.0",
-    "numpy==2.4.6",
-    "requests==2.34.2",
-    "tqdm==4.68.4",
 ]
 
 [dependency-groups]
@@ -39,9 +31,9 @@ dev = [
 
 # GPU-less sandbox test extent: what a torch-free sandbox (coding agent, remote
 # session) needs beyond the dev group to collect and run the suite. pyyaml is
-# imported by tests/inference to read the inference compose file; core carries
-# it only transitively, through datasets. docker/agents/Dockerfile.agents bakes
-# this group into the agent image. Install with:
+# imported by tests/inference to read the inference compose file, and core does
+# not carry it. docker/agents/Dockerfile.agents bakes this group into the agent
+# image. Install with:
 #   uv sync --only-group dev --only-group sandbox
 sandbox = [
     "pyyaml==6.0.3",
@@ -83,20 +75,17 @@ testpaths = ["tests"]
 addopts = "-m 'not hw_smoke and not hw_full'"
 markers = [
     "hw_smoke: workstation smoke tier — under five minutes total, no model downloads, temporary-directory writes only; the before-every-session gate",
-    "hw_full: workstation full tier — may allocate near-capacity VRAM/RAM/disk and load real models; run per verification phase and after environment changes",
+    "hw_full: workstation full tier — may allocate near-capacity VRAM/RAM/disk; run per verification phase and after environment changes",
     "gpu: exercises the RTX 5090 (CUDA, VRAM)",
     "cpu: exercises the Ryzen 9950X (AVX-512)",
     "ram: exercises host memory (huge pages, pinned buffers)",
-    "ssd: exercises /mnt/ai-data and staging (mounts, throughput)",
+    "ssd: exercises storage (the /mnt/ai-data layout, the installed environment)",
     "platform: subsystem — the workstation itself (the WI-3 resource suites, the venv lock)",
 ]
 
 [tool.mypy]
 # Bare `uv run mypy` checks the first-party code; used by `make quality`.
 files = ["common", "scripts"]
-# Vendored from llama.cpp, like the ruff exclusion below: upstream's typing is
-# not this repository's to fix.
-exclude = ['^scripts/benchmark/server-bench\.py$']
 python_version = "3.12"
 warn_redundant_casts = true
 warn_unused_configs = true
@@ -115,8 +104,6 @@ fail_under = 83.70
 [tool.ruff]
 line-length = 88
 target-version = "py312"
-# Vendored from llama.cpp; keep upstream style to ease future diffs
-exclude = ["scripts/benchmark/server-bench.py"]
 
 [tool.ruff.lint]
 select = [

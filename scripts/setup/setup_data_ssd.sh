@@ -190,13 +190,11 @@ echo "=== Creating directory structure ==="
 
 # The tree the current stack actually uses. models/ is bound read-only into
 # every inference service, and benchmarks/nsys rw into llama-gpu and vllm-gpu;
-# the other benchmark directories and the caches are host-side only.
+# the caches are host-side only.
 DIRS=(
     "models/hf"
     "models/gguf"
     "models/checkpoints"
-    "benchmarks/gpu"
-    "benchmarks/perplexity"
     "benchmarks/nsys"
     "cache/huggingface"
     "cache/torch"

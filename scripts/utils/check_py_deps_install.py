@@ -40,11 +40,6 @@ EXIT_USAGE = 2
 # containers and is not necessarily installed in the host env.
 KEY_PACKAGES = {
     "torchvision": ("torchvision", True),
-    "datasets": ("datasets", True),
-    "matplotlib": ("matplotlib", True),
-    "numpy": ("numpy", True),
-    "requests": ("requests", True),
-    "tqdm": ("tqdm", True),
     "vllm": ("vllm", False),
 }
 

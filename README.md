@@ -3,9 +3,9 @@
 Containerized LLM inference on one workstation, an RTX 5090 and an AMD Ryzen 9950X:
 llama.cpp on the CPU for latency, llama.cpp and vLLM on the GPU, and Open WebUI in front of
 them. Around the services sit the agent sandbox that coding agents run in against this
-repository, the scripts that provision and update the host, the benchmarks, and the BIOS,
-OS and hardware tuning the services were measured under. Every service is containerized
-and pinned, and the Python environment is managed with uv.
+repository, the scripts that provision and update the host, and the BIOS, OS and hardware
+tuning the services were measured under. Every service is containerized and pinned, and
+the Python environment is managed with uv.
 
 ## What is here
 
@@ -15,7 +15,6 @@ and pinned, and the Python environment is managed with uv.
 | Huge-page test bed | The `LD_PRELOAD` library the `llama-cpu` image compiles in, which backs large model mappings with 2MB huge pages, with its own tests | [docker/llama-cpu/hugepages/README.md](docker/llama-cpu/hugepages/README.md) |
 | Agent sandbox | A container that runs Claude Code or OpenCode against a worktree of this repository, with egress through an allowlisting proxy, defined in `docker-compose.agents.yaml` | [docs/sandbox/agent-sandbox.md](docs/sandbox/agent-sandbox.md), [docs/agents/README.md](docs/agents/README.md) |
 | Host provisioning and updates | The NVIDIA driver, CUDA, cuDNN, Docker, the data SSD, security hardening and the uv-managed Python environment | [scripts/README.md](scripts/README.md), [docs/os/README.md](docs/os/README.md) |
-| Benchmarks | Latency, throughput and perplexity measurement against the running services | [scripts/benchmark/README.md](scripts/benchmark/README.md) |
 | Tuning | BIOS, OS and hardware configuration, and the measured effect of each optimization | [docs/optimizations/README.md](docs/optimizations/README.md) |
 
 `make help` lists every target, generated from `make/*.mk`.

@@ -45,7 +45,7 @@ Hand-written prose above the markers.
 """
 
 ONE = '''\
-"""scripts/benchmark/server-bench.py: the throughput benchmark. Second sentence."""
+"""scripts/utils/check_py_deps_install.py: the PyTorch GPU check. Second sentence."""
 
 
 def test_alpha():
@@ -139,7 +139,7 @@ def tree(tmp_path):
     """A scratch root: a test directory, a package with a subpackage, and pages."""
     tests = tmp_path / "tests" / "inference"
     tests.mkdir(parents=True)
-    (tests / "test_bench.py").write_text(ONE, encoding="utf-8")
+    (tests / "test_deps.py").write_text(ONE, encoding="utf-8")
     (tests / "test_lock.py").write_text(TWO, encoding="utf-8")
     (tests / "README.md").write_text(TESTS_README, encoding="utf-8")
 
@@ -183,9 +183,9 @@ class TestFirstSentence:
         assert mod.first_sentence("One thing. Another thing.") == "One thing."
 
     def test_a_period_inside_a_path_does_not_end_it(self, mod):
-        text = "scripts/benchmark/server-bench.py: the throughput benchmark. More."
+        text = "scripts/utils/check_py_deps_install.py: the PyTorch GPU check. More."
         assert mod.first_sentence(text) == (
-            "scripts/benchmark/server-bench.py: the throughput benchmark."
+            "scripts/utils/check_py_deps_install.py: the PyTorch GPU check."
         )
 
     def test_a_wrapped_sentence_collapses_to_one_line(self, mod):
@@ -231,7 +231,7 @@ class TestRows:
         # function, and one function nested inside it that pytest never
         # collects.
         assert [(n, c) for n, c, _ in rows] == [
-            ("test_bench.py", "2"),
+            ("test_deps.py", "2"),
             ("test_lock.py", "3"),
         ]
 
@@ -448,8 +448,8 @@ class TestRenderTable:
         assert table.splitlines() == [
             "| File | Tests | Covers |",
             "|------|-------|--------|",
-            "| `test_bench.py` | 2 | scripts/benchmark/server-bench.py: "
-            "the throughput benchmark. |",
+            "| `test_deps.py` | 2 | scripts/utils/check_py_deps_install.py: "
+            "the PyTorch GPU check. |",
             "| `test_lock.py` | 3 | D9 run lock: acquire, release, and staleness. |",
         ]
 
@@ -514,10 +514,10 @@ class TestGenerate:
 
     def test_regenerating_replaces_the_previous_table(self, tree):
         assert run(SCRIPT, "--root", str(tree)).returncode == 0
-        (tree / "tests" / "inference" / "test_bench.py").unlink()
+        (tree / "tests" / "inference" / "test_deps.py").unlink()
         assert run(SCRIPT, "--root", str(tree)).returncode == 0
         text = (tree / "tests" / "inference" / "README.md").read_text()
-        assert "test_bench.py" not in text
+        assert "test_deps.py" not in text
         assert text.count("| File | Tests | Covers |") == 1
 
     def test_a_module_without_a_docstring_is_named_and_fails(self, tree):
@@ -575,7 +575,7 @@ class TestCheck:
         assert run(SCRIPT, "--root", str(tree)).returncode == 0
         readme = tree / "tests" / "inference" / "README.md"
         before = readme.read_text()
-        (tree / "tests" / "inference" / "test_bench.py").unlink()
+        (tree / "tests" / "inference" / "test_deps.py").unlink()
         assert run(SCRIPT, "--root", str(tree), "--check").returncode == 1
         assert readme.read_text() == before
 
@@ -672,7 +672,7 @@ class TestGate:
         assert result.returncode == 0, result.stderr
 
     def test_the_gate_fails_on_a_stale_table(self, hubs):
-        (hubs / "tests" / "inference" / "test_bench.py").unlink()
+        (hubs / "tests" / "inference" / "test_deps.py").unlink()
         result = run(GATE, "--root", str(hubs))
         assert result.returncode == 1
         assert "is stale" in result.stderr

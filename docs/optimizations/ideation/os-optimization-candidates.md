@@ -7,8 +7,9 @@ edited only as they do.**
 A recorded menu of host-level OS and GPU optimization candidates for the
 AMD Ryzen 9950X + RTX 5090 workstation. Nothing in
 this document is implemented. Every item requires host-side verification run
-by the human, with before/after numbers recorded per the repository
-benchmarking protocol; candidates graduate into
+by the human, with before/after numbers recorded. The measurement tooling
+those numbers need is to be rewritten; the old scripts are readable at commit
+`b6402ab`. Candidates graduate into
 [os-optimizations.md](../os/os-optimizations.md) with its status vocabulary
 (IMPLEMENTED, TESTED - NOT BENEFICIAL) once measured. The implemented set
 and the validated negative results (jemalloc, GPU clock locking) live in
@@ -121,7 +122,7 @@ shows unusual syscall overhead.
 
 **PCIe ASPM.** `pcie_aspm=off` (or the performance profile) removes link
 power-state exit latency on the GPU path. Targets latency consistency
-rather than throughput; cheap to test with the standard benchmark.
+rather than throughput.
 
 **Jitter trio.** `nmi_watchdog=0`, disabling the audit subsystem, and
 disabling timer migration each shave sub-percent noise; collectively they
@@ -159,7 +160,7 @@ multiple service definitions.
 1. Resolve the three Tier 0 checks first; they are single commands, they
    gate Tier A, and one of them ends in a documentation fix either way.
 2. Implement candidates one at a time, each with before/after benchmark
-   numbers from the standard suite, recorded verbatim.
+   numbers recorded verbatim.
 3. Promote each measured candidate into
    [os-optimizations.md](../os/os-optimizations.md) under its status vocabulary,
    including negative results.

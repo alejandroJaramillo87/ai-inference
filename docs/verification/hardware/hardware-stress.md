@@ -232,9 +232,11 @@ during the phase:
 1. Back Curve Optimizer toward zero one step (-15 to -10 to -5 to 0),
    leaving all other settings in place.
 2. Re-run HS.3 (the combined soak). Repeat until it passes clean.
-3. Re-run the CPU benchmark suite and record the performance cost of the
-   reduced offset against the validated 26.2 percent figure in
+3. Measure the performance cost of the reduced offset and record it against
+   the validated 26.2 percent figure in
    [bios-optimizations.md](../../optimizations/bios/bios-optimizations.md).
+   The repository holds no measurement tooling while it is rewritten; the
+   CPU benchmark behind that figure is readable at commit `b6402ab`.
 4. If errors persist at Curve Optimizer 0, remove the boost clock
    override next, then re-validate FCLK 2100 MHz; update the BIOS guide
    to match whatever configuration finally passes.

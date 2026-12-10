@@ -108,8 +108,8 @@ The `torch` pair resolves from the `pytorch-cu130` index declared in
 exists; uv installs the CUDA wheels directly.
 
 The environment is deliberately complete rather than minimal. `--all-groups` keeps torch
-and the benchmark dependencies on the workstation so a REPL can `import torch` and reach
-the GPU without starting a container. That is why
+on the workstation so a REPL can `import torch` and reach the GPU without starting a
+container. That is why
 `scripts/utils/check_py_deps_install.py` marks only `vllm` optional: every other package
 it checks is expected on the host. A lean environment belongs in a throwaway worktree —
 `make worktree-<name>` defaults to the torch-free `sandbox` tier — not here.

@@ -36,7 +36,7 @@ Do not attempt these from a contained session — none can work:
 
 - `docker` / `docker compose`, and the `make` targets that drive services or docker (`make up`,
   `down`, `status`, `logs`, `shell-*`, `clean`, `prune`, `agent-sandbox-clean`).
-- `nvidia-smi`, any GPU work, and the benchmark scripts.
+- `nvidia-smi`, any GPU work, and benchmarks.
 - Healthcheck curls against the service ports, and any read under `/mnt/ai-data`.
 
 Instead:
@@ -78,7 +78,7 @@ These are standing instructions for anyone (human or agent) making changes in th
   and its reported output. Do not mark a task done on the strength of a code change alone.
 - **One GPU consumer at a time; parallelize the rest across worktrees.** Independent, non-GPU
   tasks may run concurrently in separate git worktrees (one agent session each). Anything that
-  touches the GPU, a running inference service, or the benchmark suite is serialized — exactly
+  touches the GPU, a running inference service, or a benchmark is serialized — exactly
   one such job at a time, regardless of how many sessions or worktrees are active. Never run two
   benchmarks or two GPU jobs at once; results and VRAM will collide.
 - **`make quality` is mandatory before every push, for humans and agents alike.** The same

@@ -7,8 +7,8 @@ applies to both unless a page says otherwise.
 
 An agent session is contained: no host Docker daemon, no GPU, no running services, no
 `/mnt/ai-data`. `AGENTS.md` owns that rule and what follows from it; every `make agent-*`,
-`make worktree-*`, service and benchmark target in these pages is a host-side command the
-human runs, and the reported output is the evidence.
+`make worktree-*` and service target in these pages is a host-side command the human runs,
+and the reported output is the evidence.
 
 ## The ladder
 

@@ -62,6 +62,9 @@ def test_required_packages_are_the_core_dependencies(mod):
         declared = tomllib.load(f)["project"]["dependencies"]
     core = {re.split(r"[=<>!~\[; ]", spec, maxsplit=1)[0] for spec in declared}
     required = {name for name, (_, req) in mod.KEY_PACKAGES.items() if req}
+    # torch must be declared for the subtraction to mean anything: the GPU check
+    # is the only place it is reported, so an undeclared torch is a stale tool.
+    assert "torch" in core
     assert required == core - {"torch"}
 
 

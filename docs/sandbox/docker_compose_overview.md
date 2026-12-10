@@ -355,11 +355,8 @@ Docker json driver holds it). Nothing in the inference stack writes into the wor
 **Additional llama-cpu Volumes**
 ```yaml
 volumes:
-  - ./scripts/benchmark/datasets:/app/datasets:ro  # Wikitext-2 corpus
-  - /sys:/sys:ro                                   # Read-only sysfs access
+  - /sys:/sys:ro  # Read-only sysfs access
 ```
-- **Dataset access**: Read-only; `scripts/benchmark/test_perplexity.sh` reads the same
-  directory on the host, so the two cannot diverge
 - **System info**: Read-only access to kernel sysfs for hardware information
 
 ### Temporary Storage

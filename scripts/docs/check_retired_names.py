@@ -43,6 +43,14 @@ TRIM_REPLACEMENT = (
     "nothing; deleted in the inference-only trim, recover with git show b6402ab:<path>"
 )
 
+# The same for the benchmark tooling, removed whole rather than trimmed because it
+# is to be rewritten: nothing replaces it yet, and the old version is at the same
+# commit.
+BENCH_REPLACEMENT = (
+    "nothing; the benchmark tooling was removed to be rewritten, recover the old "
+    "version with git show b6402ab:<path>"
+)
+
 # Retired name -> (replacement, why it was retired). Both halves are shown in the
 # failure, so the reason should read as an explanation to whoever hits it.
 RETIRED: dict[str, tuple[str, str]] = {
@@ -120,29 +128,14 @@ RETIRED: dict[str, tuple[str, str]] = {
         "agents compose file beside it; a bare `docker compose` with no -f no "
         "longer finds it",
     ),
-    "./datasets": (
-        "./scripts/benchmark/datasets",
-        "the llama-cpu mount pointed at a repo-root directory that never held "
-        "the corpus -- the committed Wikitext-2 copy has always been under "
-        "scripts/benchmark/ -- so test_perplexity.sh died at its in-container "
-        "check, and Docker creating the empty root directory made it a "
-        "namespace package that shadowed the `datasets` library for mypy. "
-        "Keyed with the ./ prefix so the bare word, which is the Python "
-        "package throughout pyproject.toml and the smoke tests, stays legal",
-    ),
     "gpu_benchmark_results": (
-        "/mnt/ai-data/benchmarks/nsys (nsys reports) or "
-        "/mnt/ai-data/benchmarks/gpu (BENCH_RESULTS_DIR)",
-        "benchmark output is run data, and run data lives on the data SSD "
-        "beside models, logs, and training runs rather than in a worktree that "
-        "a branch switch can carry away. The directory had two creators -- the "
-        "nsys bind mounts and a CWD-relative mkdir in benchmark_gpu.sh -- so "
-        "removing either alone would not have stopped it reappearing",
-    ),
-    "perplexity_results": (
-        "/mnt/ai-data/benchmarks/perplexity (BENCH_RESULTS_DIR)",
-        "the sibling of gpu_benchmark_results in test_perplexity.sh, retired "
-        "for the same reason and at the same time",
+        "/mnt/ai-data/benchmarks/nsys",
+        "Nsight reports are run data, and run data lives on the data SSD beside "
+        "the models rather than in a worktree that a branch switch can carry "
+        "away. The directory had two creators -- the nsys bind mounts and a "
+        "CWD-relative mkdir in the GPU benchmark script, since removed with the "
+        "rest of the benchmark tooling -- so removing either alone would not "
+        "have stopped it reappearing",
     ),
     # ComfyUI and the diffusion stack left this repository entirely. Nothing
     # replaced them here: image and video generation is a different problem
@@ -299,6 +292,51 @@ RETIRED: dict[str, tuple[str, str]] = {
     "docs/models/": (
         TRIM_REPLACEMENT,
         "the Gemma 4 model facts described the checkpoints the deleted tiers trained and served; the inference services document their own models",
+    ),
+    # The benchmark tooling, removed after the trim because it is to be rewritten
+    # rather than repaired. The measured results under docs/optimizations/ stay;
+    # the scripts that produced them, their corpus, and the agent files that
+    # drove them do not. The scripts are keyed both bare and with a leading ./,
+    # because the documents ran them as ./scripts/benchmark/<script> and the
+    # leading guard refuses a preceding `.` or `/`. Every key carries a path
+    # prefix, so the bare words `benchmark` and `bench-runner` and the
+    # `datasets` package stay legal.
+    **dict.fromkeys(
+        (
+            spelling
+            for path in (
+                "scripts/benchmark/",
+                "scripts/benchmark/README.md",
+                "scripts/benchmark/benchmark_cpu.sh",
+                "scripts/benchmark/benchmark_gpu.sh",
+                "scripts/benchmark/server-bench.py",
+                "scripts/benchmark/test_perplexity.sh",
+                "scripts/benchmark/datasets",
+            )
+            for spelling in (path, f"./{path}")
+        ),
+        (
+            BENCH_REPLACEMENT,
+            "the latency, throughput and perplexity scripts and their Wikitext-2 corpus; measurement tooling is to be rewritten, and the results they produced stay under docs/optimizations/",
+        ),
+    ),
+    **dict.fromkeys(
+        (
+            ".claude/skills/benchmarking/",
+            ".claude/skills/benchmarking/SKILL.md",
+            ".claude/agents/bench-runner.md",
+            ".claude/commands/bench.md",
+            ".opencode/agents/bench-runner.md",
+            ".opencode/commands/bench.md",
+        ),
+        (
+            BENCH_REPLACEMENT,
+            "the agent skill, subagent and command that drove the removed benchmark scripts; the one-GPU-job-at-a-time rule in AGENTS.md still governs any measurement",
+        ),
+    ),
+    "python -m bench": (
+        BENCH_REPLACEMENT,
+        "the benchmark command line the compose A/B comments cited; no bench package is in the tree, and an A/B arm is now a value set in the compose environment",
     ),
 }
 

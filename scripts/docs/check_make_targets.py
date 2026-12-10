@@ -77,14 +77,7 @@ INVOCATION = re.compile(r"\bmake\s+([a-z0-9][a-z0-9_-]*)(\*?)")
 # check_doc_refs.py's KNOWN_ABSENT: a later reader must be able to see the
 # decision rather than infer it. A target that is merely planned qualifies only
 # where the document says so in the same breath.
-KNOWN_ABSENT = {
-    # Assertions of absence, which is this gate's own conclusion written as prose:
-    # each says in the same sentence that the target does not exist, and exists to
-    # stop a reader looking for it.
-    (".claude/skills/benchmarking/SKILL.md", "benchmark"),
-    (".claude/skills/verify-host/SKILL.md", "wrapper"),
-    ("scripts/README.md", "wrapper"),
-}
+KNOWN_ABSENT: set[tuple[str, str]] = set()
 
 # Exempt by name, each for a stated reason.
 EXEMPT_FILES = {

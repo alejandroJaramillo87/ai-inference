@@ -64,7 +64,7 @@ Seven markers are registered, all carried only by `tests/hardware/`:
 | Marker | Kind | Means |
 |--------|------|-------|
 | `hw_smoke` | tier | under five minutes total, no model downloads, temporary-directory writes only; the before-every-session gate |
-| `hw_full` | tier | may allocate near-capacity VRAM, RAM and disk and load real models; per verification phase and after an environment change |
+| `hw_full` | tier | may allocate near-capacity VRAM, RAM and disk; per verification phase and after an environment change |
 | `gpu`, `cpu`, `ram`, `ssd` | resource | the hardware the test exercises |
 | `platform` | subsystem | the part of the tree the test proves, here the workstation itself; `make hardware-tests SUITE=platform` selects on it |
 

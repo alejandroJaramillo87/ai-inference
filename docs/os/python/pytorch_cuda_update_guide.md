@@ -140,7 +140,7 @@ CUDA build than expected, which indicates the pins or the `[tool.uv.sources]` bi
 were edited incorrectly.
 
 `--upgrade` moves every transitive dependency, not only the torch trio, and the script's
-own verification imports four packages: torch, transformers, accelerate, and datasets.
+own verification imports two packages: torch and torchvision.
 A major-version jump elsewhere in the graph therefore passes it silently. The acceptance
 check for an upgrade is the test suite, not the script's closing `[OK]`:
 

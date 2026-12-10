@@ -48,7 +48,7 @@ export OMP_NUM_THREADS="${THREADS}"
 
 # The hugepage wrapper is a measured arm, not a constant. Benchmarking it means running
 # this same image with HUGEPAGES=off, so the preload is conditional rather than baked in
-# (docs/optimizations/README.md, scripts/benchmark -> python -m bench).
+# (docs/optimizations/README.md).
 HUGEPAGES=${HUGEPAGES:-on}
 if [[ "$HUGEPAGES" == "on" ]]; then
     export LD_PRELOAD="/app/libzen5_optimizer.so${LD_PRELOAD:+:$LD_PRELOAD}"
@@ -139,8 +139,8 @@ if [[ "$JINJA_ENABLED" == "true" ]]; then
     echo "  - Jinja templates: enabled"
 fi
 
-# Hugepage counters before the weights are mapped: the "after" side is read by the
-# benchmark suite, and the delta is the evidence that the wrapper actually took pages.
+# Hugepage counters before the weights are mapped: compared with /proc/meminfo after
+# load, the delta is the evidence that the wrapper actually took pages.
 echo "[HUGEPAGES] Memory status before model load:"
 grep -E '^(HugePages_Total|HugePages_Free|Hugepagesize)' /proc/meminfo | sed 's/^/  /' || true
 

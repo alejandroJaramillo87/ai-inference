@@ -350,7 +350,7 @@ except ImportError:
 import importlib
 # The core dependencies in pyproject.toml other than torch, which the PyTorch
 # check above covers. Each import name is also its distribution name.
-packages = ["torchvision", "datasets", "matplotlib", "numpy", "requests", "tqdm"]
+packages = ["torchvision"]
 for name in packages:
     try:
         importlib.import_module(name)

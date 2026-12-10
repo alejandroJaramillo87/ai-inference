@@ -42,10 +42,10 @@ the default CMake path silently drops the architecture-specific suffix.
 
 No work described here begins before both hold:
 
-1. A measured baseline exists for the path in question. The scripts under
-   `scripts/benchmark/` measure latency, throughput and perplexity against the running
-   services, and a benchmark is a GPU consumer, so the one-job-at-a-time rule in
-   `AGENTS.md` applies.
+1. A measured baseline exists for the path in question. The repository holds no
+   measurement tooling: the latency, throughput and perplexity scripts were removed to be
+   rewritten, and the old versions are readable at commit `b6402ab`. A benchmark is a GPU
+   consumer, so the one-job-at-a-time rule in `AGENTS.md` applies.
 2. A named capability or shortfall the stock stack cannot deliver has been identified, with
    the measurement that demonstrates it.
 

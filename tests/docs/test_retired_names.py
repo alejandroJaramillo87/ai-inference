@@ -82,28 +82,54 @@ class TestRetiredTable:
         assert not (replacements & set(mod.RETIRED))
 
     @pytest.mark.parametrize(
-        ("text", "hit"),
+        ("text", "replacement"),
         [
-            ("cd rust-harness/ && cargo test", True),
-            ("docker compose -f docker-compose.training.yaml up", True),
-            ("run `python -m training step` on the host", True),
-            ("include make/interp.mk", True),
-            ("python -m training_tools", False),
-            ("docs/inference/engines/llama-cpp.md", False),
+            ("cd rust-harness/ && cargo test", "TRIM_REPLACEMENT"),
+            ("docker compose -f docker-compose.training.yaml up", "TRIM_REPLACEMENT"),
+            ("run `python -m training step` on the host", "TRIM_REPLACEMENT"),
+            ("include make/interp.mk", "TRIM_REPLACEMENT"),
+            ("python -m training_tools", None),
+            ("docs/inference/engines/llama-cpp.md", None),
+            # The benchmark tooling: each script bare and as the ./ command the
+            # documents ran, the corpus as mounted, the directory itself, the
+            # agent files that drove it, and the CLI the compose comments cited.
+            ("./scripts/benchmark/benchmark_gpu.sh --help", "BENCH_REPLACEMENT"),
+            ("see scripts/benchmark/benchmark_cpu.sh.", "BENCH_REPLACEMENT"),
+            ("`scripts/benchmark/server-bench.py` drives it", "BENCH_REPLACEMENT"),
+            ("./scripts/benchmark/test_perplexity.sh model.gguf", "BENCH_REPLACEMENT"),
+            ("- ./scripts/benchmark/datasets:/app/datasets:ro", "BENCH_REPLACEMENT"),
+            ("scripts/benchmark/datasets/wikitext-2-raw", "BENCH_REPLACEMENT"),
+            ("the scripts in scripts/benchmark/ measure", "BENCH_REPLACEMENT"),
+            ("[README](scripts/benchmark/README.md)", "BENCH_REPLACEMENT"),
+            ("follow `.claude/skills/benchmarking/SKILL.md`", "BENCH_REPLACEMENT"),
+            ("delegate to .claude/agents/bench-runner.md", "BENCH_REPLACEMENT"),
+            (".opencode/commands/bench.md", "BENCH_REPLACEMENT"),
+            ("the control arm `python -m bench` compares", "BENCH_REPLACEMENT"),
+            # Lookalikes the benchmark rows must leave alone: the bare words, the
+            # Python package, the Nsight directory that stays, and longer names.
+            ("explorer, skeptic, bench-runner, and doc-writer", None),
+            ("Run `make benchmark` for the latency table.", None),
+            ('"datasets==5.0.0" in pyproject.toml', None),
+            ("- /mnt/ai-data/benchmarks/nsys:/app/nsys_output", None),
+            ("python -m benchmark", None),
+            ("scripts/benchmarking/", None),
+            ("docs/scripts/benchmark/README.md", None),
         ],
     )
-    def test_the_trim_rows_fire_on_a_deleted_tier(self, mod, text, hit):
-        """The inference-only trim's rows: a deleted tier's path or CLI is a hit.
+    def test_the_trim_rows_fire_on_a_deleted_tier(self, mod, text, replacement):
+        """The trim's rows, and the benchmark tooling's after it, fire on a deletion.
 
-        Every row shares the one replacement naming the pre-trim commit, so the
-        failure tells the reader where the deleted file can still be read.
+        A deleted tier's path or CLI is a hit, as is a removed benchmark script,
+        its corpus, or an agent file that drove it. Each family shares one
+        replacement naming the pre-trim commit, so the failure tells the reader
+        where the deleted file can still be read.
         """
         found = mod.find_retired(
             text, {old: mod.pattern_for(old) for old in mod.RETIRED}
         )
-        assert bool(found) is hit, (text, found)
+        assert bool(found) is (replacement is not None), (text, found)
         for _lineno, old in found:
-            assert mod.RETIRED[old][0] == mod.TRIM_REPLACEMENT
+            assert mod.RETIRED[old][0] == getattr(mod, replacement)
 
 
 class TestFindRetired:

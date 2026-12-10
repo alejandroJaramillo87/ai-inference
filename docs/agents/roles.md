@@ -83,11 +83,9 @@ repair, since `doc-auditor` reports drift and does not fix it.
 
 ## Measurement
 
-`bench-runner` owns the benchmark protocol in the `benchmarking` skill and reports
-reproducible numbers. It cannot run a benchmark itself, because a benchmark needs the
-services and the GPU, so `/bench` keeps the human handshake in the main conversation and
-delegates only the reduction of the reported output. `perf-auditor` is the sandbox
-counterpart: runtime and memory cost of repo-local code, measured where it runs.
+`perf-auditor` measures the runtime and memory cost of repo-local code, where it runs.
+Measuring the running services needs the workstation and a human at it, so no role does it:
+it goes through the `verify-host` handshake in the main conversation.
 
 ## Host verification is a skill, not a role
 

@@ -98,17 +98,15 @@ if [ -d "/mnt/ai-data" ]; then
         fi
     done
 
-    # Benchmark output; no service reads it back. nsys/ is bound rw into
-    # llama-gpu and vllm-gpu for Nsight reports.
+    # Nsight reports; nsys/ is bound rw into llama-gpu and vllm-gpu, and no
+    # service reads it back.
     echo
     echo "Benchmarks:"
-    for sub in gpu perplexity nsys; do
-        SUB_PATH="/mnt/ai-data/benchmarks/$sub"
-        if [ -d "$SUB_PATH" ]; then
-            SIZE=$(du -sh "$SUB_PATH" 2>/dev/null | awk '{print $1}')
-            echo "  $sub: $SIZE"
-        fi
-    done
+    NSYS_PATH="/mnt/ai-data/benchmarks/nsys"
+    if [ -d "$NSYS_PATH" ]; then
+        SIZE=$(du -sh "$NSYS_PATH" 2>/dev/null | awk '{print $1}')
+        echo "  nsys: $SIZE"
+    fi
 
     # No service mounts these caches; the host tooling reads them through the
     # ~/.cache symlinks setup_data_ssd.sh creates.

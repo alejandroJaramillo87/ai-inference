@@ -448,11 +448,6 @@ every pin.
 dependencies = [
     "torch==2.13.0",         # resolved from the pytorch-cu130 index
     "torchvision==0.28.0",   # resolved from the pytorch-cu130 index
-    "datasets==5.0.0",       # the remaining five serve scripts/benchmark/server-bench.py
-    "matplotlib==3.11.0",
-    "numpy==2.4.6",
-    "requests==2.34.2",
-    "tqdm==4.68.4",
 ]
 ```
 

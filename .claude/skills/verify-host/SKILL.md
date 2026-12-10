@@ -98,13 +98,9 @@ When a result contradicts the expectation, report the contradiction before expla
 make quality                    # full gate; mandatory before every push
 make status                     # service health
 make up / make down             # service lifecycle
-./scripts/benchmark/benchmark_gpu.sh    # no make wrapper; see the benchmarking skill
 nvidia-smi                      # GPU state
 docker compose -f docker-compose.agents.yaml -p ai-agents build agent-proxy
 ```
-
-For performance numbers specifically, follow `.claude/skills/benchmarking/SKILL.md` instead —
-it carries the warm-up policy and comparison rules this skill does not.
 
 ## Recording the result
 

@@ -59,24 +59,10 @@ time, per the pin-then-fix-then-update rule in `AGENTS.md`. The repository keeps
 packages its surviving code imports: a dependency with no importer is removed rather than
 carried.
 
-## Core runtime dependencies
-
-Apart from the PyTorch pair, the runtime list serves one consumer:
-`scripts/benchmark/server-bench.py`, the llama.cpp throughput benchmark that
-`benchmark_cpu.sh` and `benchmark_gpu.sh` drive on the host.
-
-| Package | Version | Role |
-|---------|---------|------|
-| `datasets` | 5.0.0 | Loads the benchmark's prompt set from the Hub |
-| `matplotlib` | 3.11.0 | Plots prompt and generation timings |
-| `numpy` | 2.4.6 | Array operations over the timings |
-| `requests` | 2.34.2 | HTTP client against the server under test |
-| `tqdm` | 4.68.4 | Concurrent request dispatch with progress (`thread_map`) |
-
 ## PyTorch and the CUDA index
 
-The `torch` and `torchvision` pair is a first-class part of the runtime `dependencies` list,
-pinned exactly and resolved from a CUDA-specific index rather than PyPI:
+The `torch` and `torchvision` pair is the whole of the runtime `dependencies` list, pinned
+exactly and resolved from a CUDA-specific index rather than PyPI:
 
 | Package | Version |
 |---------|---------|
@@ -138,8 +124,8 @@ multi-gigabyte download for nothing the default selection runs.
 |---------|---------|------|
 | `pyyaml` | 6.0.3 | YAML parsing; `tests/inference/` reads the inference compose file with it |
 
-The core list carries `pyyaml` only transitively, through `datasets`, so the group pins it
-directly. A package pinned exactly in two sections must carry one version in both, and
+The core list does not carry `pyyaml`, so the group pins it directly. A package pinned
+exactly in two sections must carry one version in both, and
 `/scripts/docs/check_group_pin_parity.py` holds that: `uv.lock` guarantees one resolution
 is internally consistent, but it cannot see two literal `==` strings in `pyproject.toml`
 disagree.
@@ -231,7 +217,9 @@ acceptance checks after each bump; `torch` moved to 2.13.0 on the cu130 index
 
 On 2026-12-10 the repository was cut down to inference, and the environment with it: the
 `interp` and `training` groups, the `quant` extra, the build-time torch entries, and every
-core package only the removed tiers imported were deleted. The previous `pyproject.toml` is
+core package only the removed tiers imported were deleted. The benchmark tooling was removed
+the same day pending a rewrite, and the five core packages only it imported (`datasets`,
+`matplotlib`, `numpy`, `requests`, `tqdm`) went with it. The previous `pyproject.toml` is
 readable at commit `b6402ab`.
 
 ## Next steps

@@ -188,8 +188,6 @@ the tree.
 │   ├── gguf/         # GGUF quantized models
 │   └── checkpoints/  # Imported third-party checkpoints
 ├── benchmarks/       # Benchmark output; no service reads it back
-│   ├── gpu/          # scripts/benchmark/benchmark_gpu.sh (BENCH_RESULTS_DIR)
-│   ├── perplexity/   # scripts/benchmark/test_perplexity.sh (BENCH_RESULTS_DIR)
 │   └── nsys/         # Nsight reports, written in-container when NSYS_PROFILE=true
 └── cache/            # Host tooling caches
     ├── huggingface/
