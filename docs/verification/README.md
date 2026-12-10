@@ -31,7 +31,7 @@ to scan, and a subject with one runbook is the one most likely to gain a second.
 
 | Directory | Holds |
 |-----------|-------|
-| [archive/](archive/README.md) | The runbooks, campaign logs and ledger history the verification campaign has closed: read for what was observed on a date, never executed again and never updated. |
+| [archive/](archive/README.md) | The records the verification campaign has closed: read for what was observed on a date, never executed again and never updated. |
 | [bugs/](bugs/README.md) | The live ledger of defects the hardware verification campaign has hit, indexed by the runbook step that surfaces each one, with its fix state. |
 | [hardware/](hardware/README.md) | The runbook for the workstation's firmware stability gate: the BIOS undervolt and overclock stack under sustained load, executed once and re-executed when the settings change. |
 

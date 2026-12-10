@@ -48,36 +48,11 @@ the repair.
 
 | File | Tests | Covers |
 |------|-------|--------|
-| `test_alignment.py` | 5 | RH.19, the alignment artifact on the real vocabulary, as a test the E4B tier runs. |
-| `test_attention_capture.py` | 3 | RH.36, attention-capture as its own binary on the real E4B, as a test the E4B tier runs. |
-| `test_capture_run_record.py` | 4 | RHX.5, a capture's run record on real weights, as a test. |
-| `test_chat_marker.py` | 4 | RHX.12, a chat at a terminal shows where the next turn goes, as a test. |
-| `test_checkpoint_info.py` | 4 | RH.22, checkpoint-info --check against the real E4B, as a test the E4B tier runs. |
-| `test_compaction.py` | 3 | RH.20, compaction past the rewind horizon, as a test the E4B tier runs. |
-| `test_cpu.py` | 4 | CPU hardware suite (WI-3): Zen 5 feature flags and a CPUAdam step at the smoke tier; affinity placement and the CPUAdam step-time bound at the full tier. |
-| `test_eval_ft.py` | 1 | FT.eval-ft, the eval-ft driver on the staged base and the campaign's export, as one test the hw_full tier runs. |
-| `test_fine_tuning_loop.py` | 1 | FT.hardware-test, the fine-tuning loop's seam, as one test the hw_full tier runs. |
-| `test_from_scratch_loop.py` | 1 | FS.0 to FS.8, less FS.5, the from-scratch loop as one hw_full test. |
-| `test_gpu.py` | 10 | GPU/VRAM hardware suite (WI-3): sm_120 presence and bf16 compute at the smoke tier; near-capacity allocation, the step measurement on the tiny recipe, tolerance-based resume, family-registry loads, and the harvest hook smoke at the full tier. |
-| `test_harness_endpoint.py` | 4 | RH.14, the endpoint answering the interp client, as a test. |
-| `test_heldout_eval.py` | 1 | FT.heldout-eval, held-out loss and lm-eval on base and merged, as one test the hw_full tier runs. |
-| `test_interp_chain.py` | 10 | RH.9a-9e, the in-band interp chain on real weights, as tests the hw tier runs. |
-| `test_ladder.py` | 4 | RH.1b, the correctness ladder at Tier E, as a test the hardware tiers run. |
-| `test_layer_diff.py` | 3 | RH.21, layer-diff against a transformers capture of the real E4B, as a test the E4B tier runs. |
-| `test_markers.py` | 3 | Marker invariants for the hardware suites (WI-3): every test in tests/hardware/ carries exactly one tier marker (hw_smoke or hw_full), at least one resource marker (gpu, cpu, ram, ssd) and exactly one subsystem marker (harness, training, interp, platform), and every hardware-gated marker declared in pyproject.toml is deselected by addopts. |
-| `test_obs_records.py` | 4 | RH.13, the run-level observability records on the workstation, as a test. |
-| `test_permissions.py` | 5 | RHX.10, the permissions layer on a model that makes the calls, as a test. |
-| `test_preflight.py` | 6 | RH.16, the preflight on the real checkpoint, as a test the hardware tiers run. |
-| `test_ram.py` | 4 | Host-RAM hardware suite (WI-3): huge pages and pinned buffers at the smoke tier; replay-buffer residency and ZeRO-2 host-RAM headroom at the full tier. |
-| `test_recipe_gates.py` | 3 | FT.recipe-gates, the two gates a run passes before the GPU, as the hw_smoke tier runs it. |
-| `test_remedy_runs_as_printed.py` | 4 | RHX.6, a failure's `Command:` remedy runs as printed, as a test. |
-| `test_run_header.py` | 7 | RHX.1, the run header against the real checkpoint, as a test. |
-| `test_session_resume.py` | 4 | RHX.11, a resumed session says what it resumed, as a test. |
-| `test_shared_kv_weights.py` | 4 | RH.1a check 1 on the real Gemma 4 checkpoints: were the shared-KV tail's key and value projections ever trained? The modeling code builds k_proj and v_proj only for layers that own a KV cache; the released weights carry them on every layer. |
-| `test_ssd.py` | 6 | SSD/storage hardware suite (WI-3): mount layout and staging writability at the smoke tier; staging throughput, checkpoint round trip, the harvest disk preflight, and the D9 data_wait_ms bar at the full tier. |
-| `test_status_costs.py` | 5 | RHX.2, the load and prefill lines on real weights, as a test. |
-| `test_step_qlora.py` | 1 | FT.calibrate-qlora, the reference QLoRA recipe stepped on the GPU, as the hw_full tier runs it. |
-| `test_train_resume.py` | 1 | FT.train-resume, a TRL fine-tune interrupted and resumed, as one test the hw_full tier runs. |
+| `test_cpu.py` | 1 | CPU hardware suite (WI-3): Zen 5 feature flags at the smoke tier. |
+| `test_gpu.py` | 4 | GPU/VRAM hardware suite (WI-3): sm_120 presence and bf16 compute at the smoke tier; near-capacity allocation at the full tier. |
+| `test_markers.py` | 3 | Marker invariants for the hardware suites (WI-3): every test in tests/hardware/ carries exactly one tier marker (hw_smoke or hw_full), at least one resource marker (gpu, cpu, ram, ssd) and exactly one subsystem marker (platform), and every hardware-gated marker declared in pyproject.toml is deselected by addopts. |
+| `test_ram.py` | 2 | Host-RAM hardware suite (WI-3): huge pages and pinned buffers at the smoke tier. |
+| `test_ssd.py` | 1 | SSD/storage hardware suite (WI-3): the /mnt/ai-data mount layout at the smoke tier. |
 | `test_venv_lock.py` | 1 | Environment drift suite (WI-3): every distribution installed in the interpreter's site-packages is one uv.lock names at a locked version, at the smoke tier. |
 
 <!-- inventory:tests:end -->

@@ -15,15 +15,14 @@ what](#which-environment-installs-what) maps the groups onto their consumers.
 
 1. [Layout of pyproject.toml](#layout-of-pyprojecttoml)
 2. [Exact-pin policy](#exact-pin-policy)
-3. [Core runtime dependencies](#core-runtime-dependencies)
-4. [PyTorch and the CUDA index](#pytorch-and-the-cuda-index)
-5. [The dev dependency group](#the-dev-dependency-group)
-6. [The sandbox dependency group](#the-sandbox-dependency-group)
-7. [Default groups](#default-groups)
-8. [Which environment installs what](#which-environment-installs-what)
-9. [Common tasks](#common-tasks)
-10. [Version history](#version-history)
-11. [Next steps](#next-steps)
+3. [PyTorch and the CUDA index](#pytorch-and-the-cuda-index)
+4. [The dev dependency group](#the-dev-dependency-group)
+5. [The sandbox dependency group](#the-sandbox-dependency-group)
+6. [Default groups](#default-groups)
+7. [Which environment installs what](#which-environment-installs-what)
+8. [Common tasks](#common-tasks)
+9. [Version history](#version-history)
+10. [Next steps](#next-steps)
 
 <!-- toc:end -->
 

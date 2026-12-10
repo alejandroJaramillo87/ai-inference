@@ -16,7 +16,7 @@ Rows closed before the 2026-08-08 reset are in
 
 | Document | Covers |
 |----------|--------|
-| [known-bugs.md](known-bugs.md) | Defects the hardware verification campaign expects to hit, indexed so the operator running the [hardware verification runbook](../../README.md) knows what to expect at each step. |
+| [known-bugs.md](known-bugs.md) | Defects the hardware verification campaign expects to hit, indexed so the operator running the [hardware verification runbook](../hardware/hardware-stress.md) knows what to expect at each step. |
 
 <!-- inventory:pages:end -->
 

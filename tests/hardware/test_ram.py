@@ -28,10 +28,10 @@ class TestRamSmoke:
     )
     def test_huge_pages_available(self):
         """The validated 26% CPU-inference optimization depends on a
-        non-zero huge-page pool (AGENTS.md). Optional: the pool serves only
-        the llama-cpu service's HUGEPAGES=on arm, and that service also runs
-        with HUGEPAGES=off, so the check only runs when HW_HUGEPAGES=1 is
-        set."""
+        non-zero huge-page pool (docs/optimizations/system-optimizations.md).
+        Optional: the pool serves only the llama-cpu service's HUGEPAGES=on
+        arm, and that service also runs with HUGEPAGES=off, so the check only
+        runs when HW_HUGEPAGES=1 is set."""
         info = meminfo()
         assert info.get("HugePages_Total", 0) > 0, (
             "no huge pages configured; expected the workstation's 2MB pool "

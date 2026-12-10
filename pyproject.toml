@@ -96,10 +96,13 @@ source = ["common", "scripts"]
 
 [tool.coverage.report]
 # Ratchet: one point below the measured sandbox total; raise as coverage grows,
-# never lower to admit a regression. 83.70 was set on the tree before the trim
-# (b6402ab), whose 84.70% total was dominated by the former training and interp
-# packages, and has not been re-measured against common/ and scripts/ alone.
-fail_under = 83.70
+# never lower to admit a regression. Measured at 58.84% on the inference-only
+# tree with `pytest -n 8 --cov`. The figure fell from 84.70% when the trim
+# changed the population, not the tests: the old total was dominated by the
+# former training and interp packages (b6402ab). Most uncovered lines are the
+# scripts/docs gates' main() paths, which the tests exercise in a subprocess
+# that coverage does not follow.
+fail_under = 57.84
 
 [tool.ruff]
 line-length = 88

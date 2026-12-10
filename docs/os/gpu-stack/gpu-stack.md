@@ -19,7 +19,7 @@ Understanding the NVIDIA GPU software stack that powers our AI experiments works
    1. [Driver Issues](#driver-issues)
    2. [CUDA Issues](#cuda-issues)
    3. [cuDNN Issues](#cudnn-issues)
-7. [Performance Verification](#performance-verification)
+7. [Post-Installation Check](#post-installation-check)
 8. [Architecture-Specific Features](#architecture-specific-features)
 9. [Next Steps](#next-steps)
 

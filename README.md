@@ -38,12 +38,12 @@ entry points and its traps.
 
 | Directory | Holds |
 |-----------|-------|
-| [common/](common/README.md) | The shared substrate under the Python tiers: styled CLI output, file hashing and atomic JSON writes, git provenance, the report envelope, serving helpers, and the observability package that records what every command did. |
+| [common/](common/README.md) | The shared Python substrate under the repository's scripts: one module, `output.py`, whose `Printer` renders the status vocabulary of `.styles/PYTHON_OUTPUT_STYLE.md`. |
 | [docker/](docker/README.md) | Build contexts and entrypoints, one directory per service. |
 | [docs/](docs/README.md) | The knowledge base for changing this repository, organized with agents as its first readers: every topic has one directory that owns it, that directory's README indexes its pages, and the tables that list directories or pages are rendered from the tree so they cannot drift. |
 | [make/](make/README.md) | The Makefile fragments, one per subject, that the root `Makefile` includes. |
-| [scripts/](scripts/README.md) | Host-side operational tooling: workstation provisioning and updates, the GPU preflight gates, benchmarking, agent-tooling checks, model header transcripts, the documentation gates and one browser check. |
-| [tests/](tests/README.md) | The whole-repository pytest suite: unit and branch tests for the three Python packages, the shell scripts under `scripts/` driven as subprocesses, the agent tooling and Make targets, the documentation gates, the model header transcripts, and a hardware tier that runs only on the workstation. |
+| [scripts/](scripts/README.md) | Host-side operational tooling: workstation provisioning and updates, agent-tooling checks and the documentation gates. |
+| [tests/](tests/README.md) | The whole-repository pytest suite: unit tests for the `common/` package, the shell scripts under `scripts/` driven as subprocesses, the agent tooling and Make targets, the documentation gates, static checks of the inference compose file and `vllm-gpu` image, and a hardware tier that runs only on the workstation. |
 
 <!-- inventory:dirs:end -->
 

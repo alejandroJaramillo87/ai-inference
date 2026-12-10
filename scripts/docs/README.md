@@ -90,13 +90,8 @@ the change that touches each:
 | `check_retired_names.py` | Fail the quality gate when a retired name is still in use anywhere in the tree. |
 | `check_runbook_entries.py` | Fail the quality gate when a runbook entry is not well-formed. |
 | `check_runbook_ids.py` | Fail the quality gate when a runbook's entry ids and section order disagree. |
-| `check_site_interp_reference.py` | Fail the quality gate when a generated interp reference page and its module disagree. |
-| `check_site_reference.py` | Fail the quality gate when a generated site reference page and its binary disagree. |
-| `check_surface_census.py` | Fail the quality gate when a shipped rust-harness surface appears in no runbook. |
 | `check_toc.py` | Fail the quality gate when a document's table of contents and its headings disagree. |
 | `gen_inventory.py` | Render the inventory tables in a README from the tree the README describes. |
-| `gen_site_interp_reference.py` | Render site/docs/interp/reference/<verb>.md from the interp CLI's own parser. |
-| `gen_site_reference.py` | Render site/docs/rust-harness/reference/<binary>.md from each binary's --help. |
 | `gen_toc.py` | Render a document's table of contents from its own headings. |
 
 <!-- inventory:modules:end -->

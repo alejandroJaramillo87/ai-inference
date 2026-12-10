@@ -8,7 +8,7 @@ is implemented, and a candidate becomes a measurement only through a runbook ent
 
 | Document | Covers |
 |----------|--------|
-| [future-inference-optimizations.md](future-inference-optimizations.md) | Parked findings from a survey of where custom CUDA or C++ work would help the training and interpretability tiers. |
+| [future-inference-optimizations.md](future-inference-optimizations.md) | The starting point for CUDA inference experiments on the RTX 5090: what a survey of custom CUDA and C++ work found about the inference stack, and the build details any compiled target for this GPU needs. |
 | [os-optimization-candidates.md](os-optimization-candidates.md) | A recorded menu of host-level OS and GPU optimization candidates for the AMD Ryzen 9950X + RTX 5090 workstation. |
 
 <!-- inventory:pages:end -->

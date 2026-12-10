@@ -126,9 +126,9 @@ a safe repair: `pyproject.toml` names every dependency group in `[tool.uv] defau
 precisely so the reflexive command cannot strip an environment down.
 
 Provision a worktree with `make worktree-<name> TIER=full` when it will run the hardware tier
-or GPU work. The default `TIER=sandbox` is torch-free, and its torch-gated tests skip rather
-than fail — so a green partial run looks like a pass. The suite states which it was beside
-the summary, and `make quality-full` refuses the torch-free tier outright
+or GPU work. The default `TIER=sandbox` is torch-free, so it runs the whole default selection
+but cannot reach the GPU: the hardware tier is the part it cannot run. The suite states which
+tier it was beside the summary, and `make quality-full` refuses the torch-free tier outright
 ([test-suite.md](test-suite.md)).
 
 ## Related

@@ -12,11 +12,8 @@ wrong.
 | Directory | Holds |
 |-----------|-------|
 | [agents/](agents/README.md) | The build context for the contained agent session: the agent image, its egress proxy, and the OpenCode configuration the image copies in. |
-| [interp/](interp/README.md) | The build context for the interpretability workbench: the image with the interp stack on PyTorch cu130, and the entrypoint that bootstraps the storage tree before JupyterLab or the interp CLI runs. |
 | [llama-cpu/](llama-cpu/README.md) | The build context for `llama-cpu`, the low-latency CPU inference service: the Dockerfile, the entrypoint it runs, and the huge-page interceptor library it compiles in. |
 | [llama-gpu/](llama-gpu/README.md) | The build context for `llama-gpu`, the GPU llama.cpp inference service: the multi-stage Dockerfile that compiles llama.cpp with CUDA for the RTX 5090, and the entrypoint that starts `llama-server` from the environment. |
-| [rust-harness/](rust-harness/README.md) | The build context for the rust harness image: a reproducible build of the `harness` binary from the pinned toolchain and the locked dependency graph, and the entrypoint the serving service uses to assemble its arguments from the environment. |
-| [training/](training/README.md) | The build context for the training tier: the GPU image the tier trains in, the CPU-only image that merges an adapter into the HF checkpoint the harness serves, and the entrypoint the training image runs. |
 | [vllm-gpu/](vllm-gpu/README.md) | The build context for `vllm-gpu`, the high-throughput batch serving service: the Dockerfile that installs the official vLLM cu130 wheel into a hardened CUDA runtime image, and the entrypoint that starts the server from the environment. |
 
 <!-- inventory:dirs:end -->

@@ -94,8 +94,8 @@ install.
 
 `[tool.coverage.report] fail_under` is a ratchet, set one point below the measured sandbox
 total and raised as coverage grows, never lowered to admit a regression. The comment beside
-it in `pyproject.toml` records the commit the figure was measured on and that it has not
-been re-measured against `common/` and `scripts/` alone.
+it in `pyproject.toml` records the measured total and why it dropped when the tree was
+trimmed to inference: the population changed, not the tests.
 
 ## Directory READMEs
 
