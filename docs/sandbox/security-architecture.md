@@ -8,9 +8,9 @@ deployment.
 This documentation covers the specific Docker implementation deployed in this project. The
 three inference images are built from `docker/llama-cpu/Dockerfile.cpu`,
 `docker/llama-gpu/Dockerfile.llama-gpu`, and `docker/vllm-gpu/Dockerfile.vllm-gpu`; the
-repository holds eight Dockerfiles in total, the rest covering the agents, interp,
-the interp log proxy, the Rust harness, and training. `docker-compose.inference.yaml`
-orchestrates concurrent model hosting across CPU and GPU resources.
+repository holds five Dockerfiles in total, the other two building the agent sandbox and its
+egress proxy. `docker-compose.inference.yaml` orchestrates concurrent model hosting across
+CPU and GPU resources.
 
 For sandboxing the coding agents (OpenCode and Claude Code) rather than the inference services, see [agent-sandbox.md](agent-sandbox.md) — same containment philosophy, different workload profile (writable worktree, egress allowlist, no GPU, one scoped secret).
 
@@ -410,8 +410,7 @@ volumes:
   - ./scripts/benchmark/datasets:/app/datasets:ro
 ```
 Every host path a service can reach is either read-only or under `/mnt/ai-data`; no service
-writes into the worktree. Container stdout is read with `make logs`, and the structured
-observability records go to `/mnt/ai-data/logs`.
+writes into the worktree. Container stdout is read with `make logs`.
 
 
 ## Reference Files

@@ -296,10 +296,9 @@ networks:
   rely on a fixed subnet; nothing in the file pins one
 - **Bridge driver**: Layer 2 isolation between containers, inherited from the default
 - **Not internal**: containers can reach the network for image pulls and outbound requests
-- **Contrast with the sibling stacks**: `docker-compose.agents.yaml:101` *does* pin a subnet
-  (172.31.0.0/16) and declares `internal: true` for its egress-controlled network, and
-  `docker-compose.training.yaml` marks `training-network` `internal: true`. The inference
-  network is deliberately the permissive one
+- **Contrast with the agent sandbox**: `docker-compose.agents.yaml:151` *does* pin a subnet
+  (172.31.0.0/16) and declares `internal: true` for its egress-controlled network. The
+  inference network is deliberately the permissive one
 
 ### Port Security
 
@@ -351,9 +350,7 @@ volumes:
 ### Logs
 
 No service mounts a host log directory. Container stdout is read with `make logs` (the
-Docker json driver holds it), and the structured observability records the Python tiers
-write go to `/mnt/ai-data/logs`, identity-mounted by the training and interp stacks. Nothing
-in the inference stack writes into the worktree.
+Docker json driver holds it). Nothing in the inference stack writes into the worktree.
 
 **Additional llama-cpu Volumes**
 ```yaml

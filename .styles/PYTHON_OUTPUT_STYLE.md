@@ -6,9 +6,7 @@ required user actions. Exit codes are the primary success signal (0 = success);
 human-readable lines are secondary and must stay separable from machine output.
 
 Streams: human status lines write to standard error; standard output is reserved
-for machine output (`--json` payloads). Status calls also emit a structured file
-record through the observability core (`common/obs`, see
-`docs/observability/design-and-roadmap.md`), so a quiet run keeps a durable log.
+for machine output (`--json` payloads).
 
 Consistent with `.styles/BASH_OUTPUT_STYLE.md` — the same status vocabulary and
 `[STATUS] Subject: detail` format, so bash and Python tools read identically.
@@ -56,20 +54,12 @@ The canonical implementation is `common/output.py` — import it, do not copy it
 import os
 import sys
 
-from common.obs import core as obs_core
-
-_LEVEL_FOR_TAG = {
-    "OK": "info", "WARN": "warning", "ERROR": "error",
-    "INFO": "info", "RUN": "info", "SKIP": "info",
-}
-
 
 class Printer:
     """Styled status output. Colorized for a TTY, plain otherwise.
 
-    Human lines go to stderr; stdout is reserved for machine output. In
-    quiet mode (e.g. --json) the human line is suppressed but the
-    structured record is still written.
+    Human lines go to stderr; stdout is reserved for machine output. Quiet
+    mode (e.g. --json) suppresses the human line.
     """
 
     def __init__(self, quiet: bool = False) -> None:
@@ -90,9 +80,6 @@ class Printer:
             self._nc = ""
 
     def _status(self, tag: str, message: str, indent: int = 0) -> None:
-        obs_core.emit(
-            _LEVEL_FOR_TAG.get(tag, "info"), message, console=False, status=tag
-        )
         if self.quiet:
             return
         color = self._c.get(tag, "")
@@ -107,9 +94,7 @@ class Printer:
     def skip(self, m, indent=0):  self._status("SKIP", m, indent)
 
     def line(self, message: str = "") -> None:
-        """Plain line (headers, blank lines) — human line suppressed when quiet."""
-        if message:
-            obs_core.emit("info", message, console=False)
+        """Plain line (headers, blank lines) — suppressed when quiet."""
         if not self.quiet:
             print(message, file=sys.stderr)
 ```
@@ -157,8 +142,7 @@ out.line("  Solution: reinstall bitsandbytes matching the installed CUDA (cu130)
 When `--json` (or another machine-output flag) is set, stdout must contain **only**
 valid JSON. Construct the `Printer` with `quiet=True` so every human line is
 suppressed, then emit one `json.dumps(...)` at the end. Never interleave prose with
-the JSON payload. The structured file record is still written in quiet mode, so a
-`--json` run keeps a durable log even though its console is silent.
+the JSON payload.
 
 ```python
 out = Printer(quiet=args.json)

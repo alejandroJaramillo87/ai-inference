@@ -434,9 +434,8 @@ Python Environment Setup:
 - Install uv with the official standalone installer
 - Install the managed Python 3.12 interpreter with `uv python install 3.12`
 - Pin the interpreter through `.python-version` (contents: `3.12`)
-- Sync the environment into `.venv` with `make install` (`uv sync --all-groups --all-extras`)
-- uv resolves the PyTorch trio from the CUDA 13.0 index; no separate install step is required
-- Configure Transformers and specialized AI frameworks through the pinned dependencies
+- Sync the environment into `.venv` with `make install` (`uv sync --all-groups`)
+- uv resolves the PyTorch pair from the CUDA 13.0 index; no separate install step is required
 
 AI Framework Configuration:
 The project uses uv with exact version pins and a CUDA-specific PyTorch index. The excerpt
@@ -445,29 +444,21 @@ below is illustrative; `pyproject.toml` is the source of truth and
 every pin.
 
 ```toml
-# Core AI/ML frameworks from pyproject.toml [project].dependencies
+# From pyproject.toml [project].dependencies
 dependencies = [
     "torch==2.13.0",         # resolved from the pytorch-cu130 index
     "torchvision==0.28.0",   # resolved from the pytorch-cu130 index
-    "transformers==5.13.1",
-    "datasets==5.0.0",
-    "accelerate==1.14.0",
+    "datasets==5.0.0",       # the remaining five serve scripts/benchmark/server-bench.py
+    "matplotlib==3.11.0",
+    "numpy==2.4.6",
+    "requests==2.34.2",
+    "tqdm==4.68.4",
 ]
 ```
 
-Specialized AI Libraries:
-- **Model Management**: huggingface-hub, hf-transfer for efficient model downloads
-- **Quantization**: bitsandbytes for 4-bit and 8-bit model quantization
-- **Optimization**: deepspeed for multi-GPU training and inference
-- **Experiment Tracking**: wandb, mlflow, tensorboard for development workflows
-- **GGUF inference**: the llama.cpp serving containers, and its converter and
-  `llama-quantize` binary invoked out-of-process by the training tier's export path
-
-Development Environment Features:
-- **JupyterLab**: Interactive development with GPU acceleration
-- **API Development**: FastAPI and uvicorn for model serving endpoints
-- **Visualization**: matplotlib, seaborn for model performance analysis
-- **Testing Framework**: pytest with async support for AI application testing
+The inference engines themselves are not Python dependencies: llama.cpp and vLLM run in
+their containers, and the host environment drives them from outside. The `dev` group adds
+pytest, ruff, mypy and shellcheck for the quality gate and the test suite.
 
 GPU Verification and Testing:
 ```bash
@@ -498,7 +489,7 @@ AI-Specific Backup Components:
 - **System Snapshots**: Complete OS and development environment preservation
 - **Model Storage**: Large model file backup with deduplication and compression
 - **Configuration Files**: Docker configs, Python environments, and development settings
-- **Experimental Data**: Training logs, checkpoints, and model evaluation results
+- **Experimental Data**: Benchmark results and model evaluation output
 - **Code Repositories**: Automated Git repository backup to multiple locations
 
 Backup Architecture:

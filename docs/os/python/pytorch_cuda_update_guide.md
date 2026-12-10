@@ -53,21 +53,6 @@ torchvision = { index = "pytorch-cu130" }
 index; every other dependency resolves from PyPI. uv records the exact CUDA wheels in
 `uv.lock` and installs them during `uv sync`.
 
-deepspeed and flash-attn ship source distributions whose `setup.py` imports torch at build
-time. uv supplies torch to those builds through `[tool.uv.extra-build-dependencies]`, and
-`match-runtime = true` makes the build-time torch the locked runtime torch rather than the
-newest release on PyPI (see
-[uv-dependencies.md](uv-dependencies.md#build-time-torch) for the failure this prevents):
-
-```toml
-[tool.uv.extra-build-dependencies]
-deepspeed = [{ requirement = "torch", match-runtime = true }]
-flash-attn = [{ requirement = "torch", match-runtime = true }]
-```
-
-A torch bump therefore needs no change here: uv rebuilds deepspeed and flash-attn against
-the new pin on the next `uv sync`.
-
 ## When to update the CUDA version
 
 Update the PyTorch CUDA build when:
@@ -133,7 +118,7 @@ uv re-resolves `torch` and `torchvision` from the new index and rewrites `uv.loc
 ### Step 3: Sync the environment
 
 ```bash
-uv sync --all-groups --all-extras
+uv sync --all-groups
 ```
 
 ### Step 4: Run the acceptance checks
@@ -149,7 +134,7 @@ The update script runs the lock refresh, sync, and PyTorch verification in one s
 ./scripts/update/update_python.sh
 ```
 
-The script runs `uv lock --upgrade` followed by `uv sync --all-groups --all-extras`, then
+The script runs `uv lock --upgrade` followed by `uv sync --all-groups`, then
 verifies imports and the CUDA build. It warns if the installed torch reports an older
 CUDA build than expected, which indicates the pins or the `[tool.uv.sources]` bindings
 were edited incorrectly.
@@ -212,7 +197,7 @@ to the CUDA index, then refresh:
 
 ```bash
 uv lock
-uv sync --all-groups --all-extras
+uv sync --all-groups
 ```
 
 ### CUDA version mismatch warning
@@ -227,7 +212,7 @@ system CUDA 13.0.88 toolkit.
 `torch.cuda.is_available()` returns `False`.
 
 1. Verify the driver: `nvidia-smi`
-2. Re-sync the environment: `uv sync --all-groups --all-extras`
+2. Re-sync the environment: `uv sync --all-groups`
 3. Confirm the installed build reports a CUDA version:
    `uv run python -c "import torch; print(torch.version.cuda)"`
 
@@ -240,7 +225,7 @@ uv run python -c "import torch; print(f'PyTorch: {torch.__version__}, CUDA: {tor
 
 # Update the CUDA build: edit the pins and index in pyproject.toml, then
 uv lock
-uv sync --all-groups --all-extras
+uv sync --all-groups
 
 # Or run the update script (lock upgrade, sync, verify)
 ./scripts/update/update_python.sh
@@ -252,7 +237,7 @@ uv run python -c "import torch; assert torch.cuda.is_available()"
 uv run python scripts/utils/check_py_deps_install.py
 
 # Roll back a bad update
-git checkout uv.lock && uv sync --all-groups --all-extras
+git checkout uv.lock && uv sync --all-groups
 ```
 
 ---

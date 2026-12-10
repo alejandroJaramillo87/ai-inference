@@ -79,9 +79,7 @@ CCDs communicate through the Infinity Fabric. If Tier 0 shows cpuset
 "0-15" spans both CCDs, pinning the inference threads to one CCD's
 physical cores is a candidate latency and consistency win — and may
 retroactively explain the validated finding that 12 dedicated cores
-outperform 16 for a single model instance. Also applies to the rust
-harness's planned threaded matvec
-(`docs/optimizations/ideation/rust-harness-optimization-candidates.md`).
+outperform 16 for a single model instance.
 
 **Full core isolation.** The cpuset keeps containers off the housekeeping
 cores but does not keep kernel threads, timers, or system daemons off the

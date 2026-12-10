@@ -43,7 +43,7 @@ Living reference is the default and carries no marker. The other three declare t
 a single bold line directly under the H1, before the description paragraph:
 
 ```markdown
-# D4 memory-fit calculator: implementation investigation
+# vLLM JIT kernel cache: implementation investigation
 
 **Frozen record — 2026-07-14. Drift against the current repository is expected and correct;
 this document is never updated.**
@@ -129,13 +129,13 @@ Code blocks:
 prefix a command with `$ ` or `# ` to mark it as a command: pasted into a shell, the
 `$` fails as a command not found and the `#` comments the line out, so the block
 silently runs nothing. Write the command exactly as the shell must receive it. A
-literal `$` stays only where it is part of the command (`$HOME`, `$(...)`, `"$MODEL"`),
+literal `$` stays only where it is part of the command (`$HOME`, `$(...)`, `"$MODEL_PATH"`),
 and a command that needs root spells `sudo`.
 
 ```bash
 make install
 sudo apt-get update
-cargo run --release -p harness -- --model "$MODEL" --text-only
+ls -lh "$MODEL_PATH"
 ```
 
 Keep commands and their output in separate blocks; output lines use no prefix either.

@@ -50,9 +50,10 @@ Instead:
   unit tests that need no GPU or running service.
 - **`/work` is the only writable *and* executable filesystem.** `/tmp` (including the session
   scratchpad) and `/home/node` are tmpfs mounted `noexec`, and `/` is a read-only overlay. A
-  compiled test binary or a cargo build script cannot execute from the scratchpad — the
-  failure is `Permission denied (os error 13)`. Scratch *sources* may live anywhere, but point
-  `CARGO_TARGET_DIR` under `/work/rust-harness/target/` (git-ignored) and delete it when done.
+  script or binary written to the scratchpad cannot execute there — the failure is
+  `Permission denied`. Scratch *sources* may live anywhere, but anything that must run goes
+  under a git-ignored path in `/work`, deleted when done; the test suite moves its own
+  `tmp_path` there for the same reason (`tests/conftest.py`).
 - **`git` is not among them.** The binary is installed, but `/work` is a *linked* worktree
   whose `.git` file points at `<host-repo>/.git/worktrees/<name>` — a path outside the bind
   mount. Every git command therefore fails repository discovery with `fatal: not a git
@@ -89,20 +90,6 @@ These are standing instructions for anyone (human or agent) making changes in th
 - **Renaming a file means adding it to `scripts/docs/check_retired_names.py`.** The table
   there is what makes a rename self-policing; a rename that skips it leaves stragglers for a
   human to find months later.
-- **GGUF is llama.cpp's format, and only llama.cpp's.** The rust harness reads Hugging Face
-  checkpoints — `config.json` and `model.safetensors` — because for a model format the
-  reference implementation and the specification are the same artifact, and a converter's
-  metadata can only imply what a checkpoint states. The training tier produces none: its
-  export writes the merged HF checkpoint directory the harness serves and interp captures
-  from, identified by the sha256 of its `model.safetensors`. GGUF appears in this repository
-  only as published models the inference services serve (a teacher on `llama-gpu` or
-  `vllm-gpu`), named through `common/serving.py`'s
-  `quant_from_name`. **Nothing under `rust-harness/`, `interp/` or `training/` reads or
-  writes GGUF.** Both interp artifacts left it once each had no consumer outside
-  this tree: the probe at R7, and the control vector at R10, when retiring llama.cpp steering
-  removed the reader whose format it had been. Each is now a safetensors image plus a JSON
-  file beside it (`schemas/probe_artifact.json`,
-  `schemas/control_vector_artifact.json`).
 
 ## Where things are
 
@@ -168,5 +155,4 @@ exist rather than a formatter config.
 | `.styles/CPP_STYLE.md` | C or C++ under `docker/llama-cpu/hugepages/` |
 | `.styles/DOCUMENTATION_STYLE.md` | any markdown, including a README |
 | `.styles/PYTHON_OUTPUT_STYLE.md` | a Python CLI or anything using `common/output.py` |
-| `.styles/RUST_STYLE.md` | any Rust in `rust-harness/` |
 | `.styles/TEST_OUTPUT_STYLE.md` | a test program or runner that reports results |

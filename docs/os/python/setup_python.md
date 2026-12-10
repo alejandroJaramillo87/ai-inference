@@ -88,28 +88,28 @@ toolchain](#retire-the-old-pyenv-and-poetry-toolchain)).
 
 ## Sync the environment
 
-From the repository root, create the virtual environment and install every dependency,
-group, and extra:
+From the repository root, create the virtual environment and install every dependency and
+group:
 
 ```bash
 make install
 ```
 
-`make install` runs `uv sync --all-groups --all-extras`. uv reads `pyproject.toml` and
+`make install` runs `uv sync --all-groups`. uv reads `pyproject.toml` and
 `uv.lock`, creates `.venv` in the repository root, and installs:
 
 - the exact pinned runtime dependencies, including the `torch` and `torchvision` pair
   resolved from the CUDA 13.0 index
-- the `quant` optional extra (nemo-toolkit and its quantization companions)
-- the `dev` dependency group (pytest family, ruff, mypy)
+- the `dev` dependency group (pytest family, ruff, mypy, shellcheck)
+- the `sandbox` dependency group (`pyyaml`)
 
-The `torch` trio resolves from the `pytorch-cu130` index declared in
+The `torch` pair resolves from the `pytorch-cu130` index declared in
 `[[tool.uv.index]]` and bound through `[tool.uv.sources]`. No separate pip install step
 exists; uv installs the CUDA wheels directly.
 
-The environment is deliberately complete rather than minimal. `--all-groups --all-extras`
-keeps torch, flash-attn, sae-lens and the rest on the workstation so a REPL can
-`import torch` and reach the GPU without starting a container. That is why
+The environment is deliberately complete rather than minimal. `--all-groups` keeps torch
+and the benchmark dependencies on the workstation so a REPL can `import torch` and reach
+the GPU without starting a container. That is why
 `scripts/utils/check_py_deps_install.py` marks only `vllm` optional: every other package
 it checks is expected on the host. A lean environment belongs in a throwaway worktree —
 `make worktree-<name>` defaults to the torch-free `sandbox` tier — not here.
@@ -138,7 +138,7 @@ Run the following after `make install` to confirm the environment is correct.
 Sync the environment:
 
 ```bash
-uv sync --all-groups --all-extras
+uv sync --all-groups
 ```
 
 Confirm PyTorch detects the GPU:
@@ -182,7 +182,7 @@ then exits without running `uv lock` or `uv sync`.
 | Format | `make format` |
 | Print activation command | `make shell` |
 | Run a command in the environment | `uv run <command>` |
-| Add a dependency | edit `pyproject.toml`, then `uv lock && uv sync --all-groups --all-extras` |
+| Add a dependency | edit `pyproject.toml`, then `uv lock && uv sync --all-groups` |
 | Show the installed interpreter path | `uv python find 3.12` |
 
 Direct dependencies are pinned exactly (Phase A of the pin-then-fix-then-update
@@ -268,7 +268,7 @@ If the path names `~/.pyenv`, rebuild afterwards:
 ```bash
 uv python install 3.12
 rm -rf .venv
-uv sync --all-groups --all-extras
+uv sync --all-groups
 ```
 
 ## Troubleshooting
@@ -310,7 +310,7 @@ build indicates the `torch` sources in `pyproject.toml` no longer point at the
 Re-sync from the lock file:
 
 ```bash
-uv sync --all-groups --all-extras
+uv sync --all-groups
 ```
 
 ### The environment stops working after removing a tool or updating VS Code
@@ -330,7 +330,7 @@ Python interpreter](#install-the-python-interpreter) so it does not recur:
 ```bash
 uv python install 3.12
 rm -rf .venv
-uv sync --all-groups --all-extras
+uv sync --all-groups
 ```
 
 `./scripts/utils/find_pythons.sh` checks this on every run.

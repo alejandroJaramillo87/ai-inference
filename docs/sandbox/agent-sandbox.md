@@ -19,13 +19,12 @@ that implement it.
 4. [Containment](#containment)
    1. [Image and version pins](#image-and-version-pins)
    2. [Python toolchain](#python-toolchain)
-   3. [Rust toolchain](#rust-toolchain)
-   4. [Staging model weights](#staging-model-weights)
-   5. [Egress allowlist](#egress-allowlist)
-   6. [Credentials and the never-mount list](#credentials-and-the-never-mount-list)
-   7. [Terminal fidelity and clipboard](#terminal-fidelity-and-clipboard)
-   8. [Persistent settings](#persistent-settings)
-   9. [Model selection](#model-selection)
+   3. [Staging model weights](#staging-model-weights)
+   4. [Egress allowlist](#egress-allowlist)
+   5. [Credentials and the never-mount list](#credentials-and-the-never-mount-list)
+   6. [Terminal fidelity and clipboard](#terminal-fidelity-and-clipboard)
+   7. [Persistent settings](#persistent-settings)
+   8. [Model selection](#model-selection)
 5. [Tier split](#tier-split)
 6. [Configuration hardening](#configuration-hardening)
 7. [Supply-chain preflight](#supply-chain-preflight)
@@ -160,43 +159,14 @@ pytorch cu130 index, which the allowlist does not carry, and the recipe prints a
 `[SKIP]` line for it. Read that line rather than the exit code; the workstation gate covers it
 before every push.
 
-### Rust toolchain
-
-The image carries the toolchain pinned by `rust-harness/rust-toolchain.toml` (currently
-`1.88.0`, matching the workstation), copied from the published `rust:1.88.0-slim-bookworm`
-image rather than fetched by rustup at build time, plus `clippy`, `rustfmt`, `make`, and the
-`gcc`/`libc6-dev` a linker needs. The workspace's dependency graph is resolved at image build
-with `cargo fetch --locked`, so `make -C rust-harness quality` runs offline.
-
-`CARGO_HOME` cannot live on the read-only rootfs or in the 256MB home tmpfs, so it is `/tmp/cargo`,
-seeded once per session from the baked registry by `/etc/profile.d/cargo-home.sh`; the make
-wrapper launches a login shell, which sources it. Build artifacts are not in tmpfs — `target/`
-defaults into the bind-mounted worktree.
-
-The gate also needs `numpy` and `gguf`, at the `pyproject.toml` pins, in their own venv first
-on `PATH`. This is not optional: `runtime/src/npz.rs` shells out to `python3` to re-read a
-written shard with `np.load`, so `cargo test` fails outright without numpy rather than
-skipping. Read the gate's output for `[SKIP]` lines rather than trusting its exit code, and
-note that Tier 3 tests still require the workstation.
-
 ### Staging model weights
 
-The sandbox mounts only the worktree, so a checkpoint has to live inside it to be reachable.
-Copy one under `models/` in the worktree; `.gitignore` covers `models/`, `*.gguf`, and
-`*.safetensors`, with `rust-harness/fixtures/*.gguf` negated so the committed test fixtures
-stay tracked. This deliberately avoids mounting `/mnt/ai-data`, which stays on the never-mount
-list.
-
-Two consequences follow from the copy. Each worktree needs its own, unless the worktree and the
-model store share a filesystem and the file is hardlinked instead. And the CPU backend copies
-every tensor out of the map at load, so resident cost is roughly the checkpoint's own size on
-top of the page cache: E2B's body plus main embedding is roughly 2.28B parameters and E4B's
-roughly 4.67B, which at the published BF16 is about 4.6GB and 9.3GB. The backend held weights
-as f32 until P10.5, at twice those figures, which is why the container limit is 32GB.
-
-Header inspection needs none of that memory. `checkpoint-info` reads only the metadata and tensor
-directory, never the weight payload, so architecture reconciliation and tokenizer questions are
-answerable well inside the limit.
+The sandbox mounts only the worktree, so a model file a session needs to read has to live
+inside it. Copy one under `models/` in the worktree; `.gitignore` covers `models/`,
+`*.gguf`, and `*.safetensors`, so the copy cannot reach a commit. This deliberately avoids
+mounting `/mnt/ai-data`, which stays on the never-mount list. Each worktree needs its own
+copy, unless the worktree and the model store share a filesystem and the file is
+hardlinked instead.
 
 ### Egress allowlist
 
@@ -205,16 +175,15 @@ legitimately needs: the Anthropic API and the Claude subscription-auth endpoints
 (`claude.com`, `claude.ai` — used by `CLAUDE_CODE_OAUTH_TOKEN` sessions), the RunPod control plane (`api.runpod.io`,
 `docs.runpod.io`), the code host (`github.com` and its asset domains), and the package
 registries (npm, PyPI). It also carries the reference sources a session needs to avoid guessing:
-Hugging Face (`huggingface.co`) for model configurations, tokenizers, and safetensors headers;
-`crates.io` and `docs.rs` for Rust dependency metadata and its rendered documentation; and
-`ai.google.dev` for Google model documentation.
+Hugging Face (`huggingface.co`, with `cdn.hf.co` for the file reads it redirects) for model
+configurations, tokenizers, and safetensors headers, and the vLLM, NVIDIA, and Docker
+documentation sites for the pinned stack.
 HTTPS is allowlisted by CONNECT host without TLS interception, so no private certificate
 authority is installed. The list grows only with a recorded reason.
 
 Every entry uses the dotted form (`.huggingface.co`), which matches the apex domain and all
 subdomains; squid rejects an entry that is already a subdomain of another, so a domain and its
-subdomain cannot both appear. `ai.google.dev` is the exception, listed without a leading dot so
-that one documentation site does not open every `google.dev` subdomain.
+subdomain cannot both appear.
 
 Hugging Face needs two entries, not one. Configuration and tokenizer JSON are served from
 `huggingface.co` directly, but a file read under `/resolve/` returns a 302 to Xet-backed CDN
@@ -359,7 +328,7 @@ Best-effort layer on top of containment, encoded in both tools (see
   `WebFetch` allow list with a broad `WebFetch` set to `ask`; denies for the host-only tools
   (`docker`, `nvidia-smi`, `make up|down|status|logs|shell-*`) so that a command which cannot
   work from a contained session fails as policy rather than obscurely; and allows for the
-  pinned repo-local tools (`ruff`, `mypy`, `shellcheck`, `pytest`, `cargo`), which the gate
+  pinned repo-local tools (`ruff`, `mypy`, `shellcheck`, `pytest`), which the gate
   invokes without the `uv run --no-sync` prefix here. The `WebFetch` domain list is kept in agreement with
   `docker/agents/proxy/squid.conf`: a domain permitted in one and absent from the other
   produces a confusing transport error instead of a clear refusal.

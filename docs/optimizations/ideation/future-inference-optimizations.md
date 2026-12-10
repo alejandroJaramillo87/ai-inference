@@ -1,76 +1,61 @@
 # Future inference optimizations
 
-**Parked proposals — recorded 2026-07-27. Nothing here is scheduled; this document is
-edited only as its gating conditions are met or an item graduates out.**
+**Parked proposals — recorded 2026-07-27, rescoped to inference on 2026-12-10. Nothing here
+is scheduled; this document is edited only as an item graduates out.**
 
-Parked findings from a survey of where custom CUDA or C++ work would help the training and
-interpretability tiers. Nothing here is scheduled. Every item is gated behind the conditions in
-[Gating conditions](#gating-conditions), and the gates are not met at the time of writing.
+The starting point for CUDA inference experiments on the RTX 5090: what a survey of custom
+CUDA and C++ work found about the inference stack, and the build details any compiled
+target for this GPU needs. Nothing here is scheduled.
 
 The purpose of this document is to record what the survey found so it is not derived a second
-time, and to state plainly which findings are actionable now and which are not.
+time, and to state plainly what an experiment needs before it starts. The survey was written
+on 2026-07-27 for tiers since removed from the repository; this version keeps the findings
+about the inference engines and the GPU, and the original remains readable at commit
+`b6402ab`.
 
 ## Table of Contents
 
 <!-- toc:start -->
 
 1. [Summary](#summary)
-2. [Gating conditions](#gating-conditions)
-3. [Actionable without custom kernels](#actionable-without-custom-kernels)
-4. [The activation read path](#the-activation-read-path)
-5. [Steering expressiveness](#steering-expressiveness)
-6. [The escalation ladder](#the-escalation-ladder)
-7. [Build details for any compiled target](#build-details-for-any-compiled-target)
-8. [What the survey ruled out](#what-the-survey-ruled-out)
+2. [Before an experiment starts](#before-an-experiment-starts)
+3. [The activation read path](#the-activation-read-path)
+4. [Control-vector expressiveness](#control-vector-expressiveness)
+5. [The escalation ladder](#the-escalation-ladder)
+6. [Build details for any compiled target](#build-details-for-any-compiled-target)
+7. [What the survey ruled out](#what-the-survey-ruled-out)
 
 <!-- toc:end -->
 
 ## Summary
 
-The training tier has no use for custom CUDA. Every hot path already runs on maintained,
-hand-tuned kernels that are pinned and building.
+The serving paths already run on maintained, hand-tuned kernels: llama.cpp's CUDA backend
+on `llama-gpu` and vLLM with FlashInfer on `vllm-gpu`, both pinned and building. Owning more
+of the stack buys capabilities rather than speed. The two capabilities the survey found
+missing are an activation read path inside a llama.cpp process and interventions richer than
+a static additive control vector.
 
-The interpretability tier is where owning more of the inference stack would buy capabilities
-rather than speed. The capabilities in question are an activation read path on the serving
-model and steering operations richer than a static additive vector.
+Any compiled experiment on this GPU needs the explicit `sm_120a` gencode described below;
+the default CMake path silently drops the architecture-specific suffix.
 
-One finding is actionable now and requires no kernel work at all: a pinned dependency that
-addresses the largest self-written tensor path in the repository is currently unused.
+## Before an experiment starts
 
-## Gating conditions
+No work described here begins before both hold:
 
-No work described here begins before all three hold:
-
-1. The PENDING acceptance checks in `docs/verification/interp/interp.md` have been executed and
-   recorded. At the time of writing every check in that document is PENDING, along with 12 in
-   `docs/verification/training/fine-tuning-loop.md`.
-2. A measured baseline exists. The interp tier currently records no service
-   timings and no VRAM figures. Harvest tokens per second is already a manifest field
-   (`interp/harvest.py:418-420`) and costs nothing to collect.
-3. A named capability the current stack cannot deliver has been identified, with the
-   measurement that demonstrates the shortfall.
+1. A measured baseline exists for the path in question. The scripts under
+   `scripts/benchmark/` measure latency, throughput and perplexity against the running
+   services, and a benchmark is a GPU consumer, so the one-job-at-a-time rule in
+   `AGENTS.md` applies.
+2. A named capability or shortfall the stock stack cannot deliver has been identified, with
+   the measurement that demonstrates it.
 
 Optimizing before measuring is what the pin-then-fix-then-update discipline in `AGENTS.md`
 exists to prevent.
 
-## Actionable without custom kernels
-
-`liger-kernel==0.6.2` is pinned in `pyproject.toml` and built into the training image, but
-nothing imports it except `training/commands/smoke_test.py`.
-
-It ships a fused linear cross-entropy aimed at the `[B, S, 262144]` float32 logits at
-Gemma 4's vocabulary size, which is the peak memory contributor of any loss that
-materializes them. The fused distillation losses it also ships graduated out of this list on
-2026-09-18, when distillation left the training tier; the cross-entropy remains worth
-trying during training verification, and a hand-written kernel is defensible only if
-Liger's variant cannot express the masked form, and even then the first attempt belongs in
-Triton rather than CUDA C++.
-
 ## The activation read path
 
-`docs/interp/writeback.md` states that llama-server has no activation read path. That
-is true of llama-server, but the underlying capability exists and the blocker is narrower than
-the sentence implies.
+llama-server has no activation read path. That is true of the server, but the underlying
+capability exists and the blocker is narrower than the sentence implies.
 
 - `ggml_backend_sched_set_eval_callback` invokes a callback per graph node during compute.
 - It is reachable from the library API: `llama_context_params` carries `cb_eval` and
@@ -93,11 +78,9 @@ operation. Three constraints apply to any such work:
   burden across a pin bump, larger than whether a patch still applies.
 - Fused kernels mean some intermediates do not exist as separate nodes.
 
-## Steering expressiveness
+## Control-vector expressiveness
 
-Steering today is configuration only. `interp/steering/export.py` writes a control-vector GGUF
-and `interp/steering/wiring.py` sets three environment variables; llama-server performs the
-addition. The upstream interface is:
+llama.cpp applies a control vector through one upstream interface:
 
 ```c
 int32_t llama_set_adapter_cvec(struct llama_context * ctx, const float * data, size_t len,
@@ -107,16 +90,14 @@ int32_t llama_set_adapter_cvec(struct llama_context * ctx, const float * data, s
 One buffer of `n_embd` by `n_layers`, added over one inclusive layer range. That is the entire
 expressive surface. Not expressible through it:
 
-- Conditional or per-token gated steering, which requires a per-token decision. ggml has no
-  branch, so this becomes compute-always plus a mask multiply.
+- Conditional or per-token gated interventions, which require a per-token decision. ggml has
+  no branch, so this becomes compute-always plus a mask multiply.
 - Projection or ablation, subtracting a component rather than adding a direction.
-- SAE feature clamping, which needs encoder and decoder matrices resident and a matrix multiply
-  inserted mid-graph.
+- Clamping a learned feature, which needs encoder and decoder matrices resident and a matrix
+  multiply inserted mid-graph.
 
 The last two require editing per-architecture graph construction, which is among the most
-frequently changed code upstream. A carried patch there becomes a merge on every pin bump, and
-it does not satisfy the upstreamable-by-default rule the Neuronpedia patch directory
-carried while that harness was in the tree (removed 2026-09-18).
+frequently changed code upstream. A carried patch there becomes a merge on every pin bump.
 
 ## The escalation ladder
 
@@ -125,8 +106,8 @@ provide.
 
 1. **Stock tooling.** Upstream binaries and the existing images, unmodified.
 2. **An environment-gated activation tap**, built into a separate server image so the
-   production serving path is untouched. Gated so that an unset variable preserves upstream
-   behavior, which makes it plausibly upstreamable.
+   serving path the inference services use is untouched. Gated so that an unset variable
+   preserves upstream behavior, which makes it plausibly upstreamable.
 3. **A custom runtime.** Months of work. Justified only by a capability the first two rungs
    demonstrably cannot reach.
 
@@ -147,22 +128,8 @@ Setting `CMAKE_CUDA_ARCHITECTURES` to `120a` does not work: CMake normalizes it 
 for this GPU needs the same explicit gencode, and its first acceptance check should be
 `cuobjdump --dump-sass` reporting `sm_120a`.
 
-Note also that `docker/interp/Dockerfile.interp` uses a CUDA runtime base by explicit decision,
-because the interpretability stack is pure wheels and nothing compiles. Any compiled extension
-in that image reverses that decision and needs a devel base.
-
 ## What the survey ruled out
 
-- **CPU and GPU compute splitting in training.** The D9 heterogeneous-compute deliverable is
-  DataLoader prefetch, pinned memory, CUDA streams, and core affinity, not compute
-  partitioning. The genuine split is ZeRO-Offload, where the optimizer step runs on the CPU
-  through DeepSpeed's CPUAdam, already compiled with Zen 5 flags.
-- **Teacher generation and serve-evaluation.** Inference-bound, but the inference belongs to
-  vLLM and llama.cpp. A hand-written runtime would lose to both.
-- **SAE training.** Roughly 50 million parameters at 16k width on E2B's `d_model` 1536, which is
-  trivial VRAM. The bottleneck is NVMe read throughput over the activation cache, making it an
-  I/O problem rather than a compute one. Raise the runner's buffer sizes before considering
-  anything else.
-- **Attribution graphs at 32x transcoder width.** VRAM-bound, needing 40GB or more against a
-  32GB budget. This is the one place a memory-frugal kernel would unlock a capability rather
-  than accelerate one, but the upstream checkout is pinned and treated as unforkable.
+- **A hand-written runtime for throughput.** Generation-bound work belongs to vLLM and
+  llama.cpp, and a hand-written runtime would lose to both. The escalation ladder's third
+  rung is for a capability, never for speed.

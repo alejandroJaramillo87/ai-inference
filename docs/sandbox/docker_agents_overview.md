@@ -23,9 +23,8 @@ way the other pages here walk an inference service.
    2. [CLI pins](#cli-pins)
    3. [Runtime packages](#runtime-packages)
    4. [Python toolchain](#python-toolchain)
-   5. [Rust toolchain at run time](#rust-toolchain-at-run-time)
-   6. [Login-shell PATH](#login-shell-path)
-   7. [Environment and user](#environment-and-user)
+   5. [Login-shell PATH](#login-shell-path)
+   6. [Environment and user](#environment-and-user)
 3. [The proxy image](#the-proxy-image)
 4. [Compose integration](#compose-integration)
    1. [The proxy service](#the-proxy-service)
@@ -62,32 +61,19 @@ without the worktree, secret, and seeded-settings handling the wrapper supplies.
 
 ### Toolchain sources
 
-Three `FROM` stages, each pinned by tag:
+Two `FROM` stages, each pinned by tag:
 
 ```dockerfile
 ARG UV_VERSION=0.11.28
-ARG RUST_VERSION=1.88.0
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-source
-FROM rust:${RUST_VERSION}-slim-bookworm AS rust-source
 FROM node:22.14.0-bookworm-slim
 ```
 
-Both `ARG`s precede the first `FROM` because a build argument used in a `FROM` must be
-declared in the global scope, or it expands to empty and the stage name is invalid. uv and
-Rust come from published images rather than curl installers, so each is pinned by a
-digest-resolvable tag like every other image in the repository. The Rust tag is
-`-slim-bookworm` so the copied binaries link against the same Debian 12 glibc 2.36 the node
-base ships. 1.88.0 matches the workstation and `rust-harness/rust-toolchain.toml`, so a
-sandbox gate result means what a workstation result means; the workspace's declared minimum
-is 1.87, and the pin is deliberately the host's version rather than that floor.
-
-The `rust-source` stage adds `clippy` and `rustfmt`, which the minimal rustup profile does
-not ship and `make quality` runs, and prefetches the workspace's crate registry with
-`cargo fetch --locked` so the gate stays offline at run time. Only the manifests are copied,
-`Cargo.toml` and `Cargo.lock` for the workspace and each member, so this layer rebuilds when
-the lockfile changes and not when source does. cargo refuses to parse a manifest whose target
-file is missing, so the stage writes stub `main.rs` and `lib.rs` files, fetches, and deletes
-the extracted sources under `/opt/cargo/registry/src`; the stubs are discarded with the stage.
+The `ARG` precedes the first `FROM` because a build argument used in a `FROM` must be
+declared in the global scope, or it expands to empty and the stage name is invalid. uv comes
+from its published image rather than a curl installer, so it is pinned by a
+digest-resolvable tag like every other image in the repository. The `uv-source` stage
+contributes one file, the `uv` binary, copied to `/usr/local/bin/uv`.
 
 ### CLI pins
 
@@ -109,8 +95,9 @@ agent's home directory can be an ephemeral tmpfs.
 ### Runtime packages
 
 `git` for the worktree workflow; `curl` and `ca-certificates` for egress and the acceptance
-checks; `jq`, `ripgrep`, and `make`; `gcc` and `libc6-dev` for the few source distributions
-in the dependency groups. `shellcheck` is deliberately absent: the `dev` group pins
+checks; `jq`, `ripgrep`, and `make`; `gcc` and `libc6-dev` to build a source distribution should a
+dependency group resolve to one, though every `dev` and `sandbox` pin currently ships a
+wheel. `shellcheck` is deliberately absent: the `dev` group pins
 `shellcheck-py`, which is the binary the workstation gate runs, and an apt copy on `PATH`
 would be a second version reachable by the same command.
 
@@ -122,34 +109,23 @@ lockfile with `uv sync --active --frozen --only-group dev --only-group sandbox`,
 the same environment by construction. `--only-group` rather than `--group`: the latter adds
 the groups to the project dependencies and would drag in torch and the CUDA stack, gigabytes
 the image has no use for. `sandbox` is the GPU-less test extent and `dev` carries ruff, mypy,
-shellcheck, and pytest. Two members are load-bearing beyond testing: `rust-harness/runtime/src/npz.rs`
-shells out to `python3` to re-read a written shard with `np.load`, so `cargo test` fails
-rather than skips without numpy, and the cross-language contract tests need `gguf` to
-exercise the real Python exporters.
+shellcheck, and pytest.
 
 Every path uv writes is pinned because the rootfs is read-only and `$HOME` is a small tmpfs
 at run time: `UV_PYTHON_INSTALL_DIR` and `UV_TOOL_DIR` under `/opt`, baked into the image;
 `UV_CACHE_DIR=/tmp/uv-cache`, on the writable tmpfs. The manifests are kept under
 `/opt/sandbox-env` as the image's record of what `/opt/pyenv` was built from. The image
 therefore depends on `uv.lock`, and `make agent-sandbox-build` is required after a dependency
-change, as it already is after a `Cargo.lock` change.
-
-### Rust toolchain at run time
-
-`/usr/local/rustup`, `/usr/local/cargo`, and the prefetched registry at `/opt/cargo` are
-copied from the builder stage. `CARGO_HOME` must be writable and can live neither on the
-rootfs nor in `$HOME`, so it is `/tmp/cargo`; `/etc/profile.d/cargo-home.sh` seeds it from
-`/opt/cargo` once per session. A session that skips the seed still works, because cargo falls
-back to crates.io, which the proxy allowlists; it is merely slower.
+change.
 
 ### Login-shell PATH
 
 The make wrapper launches `sh -lc`, and Debian's `/etc/profile` assigns `PATH`
-unconditionally, discarding the image's `ENV PATH` additions. That once left a session with no
-`cargo` at all and a `python3` with no numpy, while ruff, mypy, and shellcheck survived only
-by sitting in the default `PATH`, which made the breakage look like a missing toolchain.
-`/etc/profile.d/10-agent-path.sh` prepends `/opt/pyenv/bin` and `/usr/local/cargo/bin` after
-that assignment. Both mechanisms are kept: `ENV` for non-login invocations, the profile
+unconditionally, discarding the image's `ENV PATH` addition. `python3` then resolves to the
+bare `/usr/local/bin` interpreter, which carries none of the sandbox environment, while ruff,
+mypy, and shellcheck survive only by sitting in the default `PATH`, which makes the breakage
+look like a missing package rather than a lost `PATH`. `/etc/profile.d/10-agent-path.sh`
+prepends `/opt/pyenv/bin` after that assignment. Both mechanisms are kept: `ENV` for non-login invocations, the profile
 fragment for login shells.
 
 ### Environment and user
@@ -162,7 +138,6 @@ fragment for login shells.
 | `HTTP_PROXY`, `HTTPS_PROXY`, lower-case forms | `http://agent-proxy:3128` | Tells well-behaved clients where the proxy is; defense in depth only, the network is the enforcement |
 | `NO_PROXY`, `no_proxy` | `localhost,127.0.0.1,agent-proxy` | |
 | `OPENCODE_CONFIG` | `/etc/opencode/opencode.json` | The sandbox-only OpenCode configuration |
-| `CARGO_HOME` | `/tmp/cargo` | See above |
 
 `USER node`, uid 1000, is the user the node base already ships and matches the host user that
 owns the bind-mounted worktree, so writes to it need no root. `WORKDIR /work`. There is no
@@ -221,7 +196,7 @@ switch to the long-form mount syntax would drop them silently.
 | Mount | Size | Purpose |
 |-------|------|---------|
 | `/home/node` | 256M, mode 0700, uid and gid 1000 | Ephemeral home; the seeded CLI settings live here |
-| `/tmp` | 4G, mode 1777 | Caches, and `CARGO_HOME` seeded from the prefetched registry; 1G left no headroom once the dependency tree unpacked |
+| `/tmp` | 4G, mode 1777 | The uv cache and scratch files; the size was set for the former Rust harness's crate registry, which sessions unpacked here (b6402ab) |
 | `/work/.venv` | 16M, mode 0755 | Masks the worktree's `.venv`, which points at a host interpreter that does not exist here; small on purpose, so an actual install exhausts it and says so rather than building a second environment over the mount |
 | `${AGENT_WORKTREE}` | bind, read-write | `/work`, the git worktree; damage stays inside it |
 
@@ -236,8 +211,8 @@ there:
 
 | Limit | Value | Reason |
 |-------|-------|--------|
-| `memory` | 32G | 8G covers editing, linting, and the rust gate against the tiny fixture; the CPU backend dequantizes every tensor to f32 at load, so E2B costs roughly 9.1 GB and E4B roughly 18.7 GB before the KV cache. 32G fits E4B with headroom and leaves the 128 GB host three quarters free |
-| `cpus` | 24.0 | A bug ceiling, not an attack ceiling: a runaway `cargo build -j` degrades the session, not the workstation, and an unattended session is when that happens. 24 of the 9950X's 32 threads keeps the rust gate parallel and the host responsive |
+| `memory` | 32G | Sized for the former Rust harness loading a real checkpoint on its CPU backend (b6402ab); editing, linting, and the test suite need far less. It leaves the 128 GB host three quarters free, and a runaway session can claim all of it |
+| `cpus` | 24.0 | A bug ceiling, not an attack ceiling: a runaway parallel build or test run degrades the session, not the workstation, and an unattended session is when that happens. 24 of the 9950X's 32 threads keeps parallel work fast and the host responsive |
 | `pids` | 4096 | The fork-bomb ceiling, on the same reasoning |
 
 Environment: exactly one scoped secret is populated by the wrapper and the other is left
@@ -278,7 +253,7 @@ so nothing of this survives the session.
 | Target | Action |
 |--------|--------|
 | `make agent-sandbox` | A contained session: `AGENT=claude|opencode NAME=<task> [PROMPT="..."] [EFFORT=low] [CLAUDE_MODEL=...] [MODEL=...]` |
-| `make agent-sandbox-build` | Rebuild both images; required after editing `Dockerfile.agents`, `proxy/*`, `uv.lock`, or `rust-harness/Cargo.lock` |
+| `make agent-sandbox-build` | Rebuild both images; required after editing `Dockerfile.agents`, `proxy/*`, or `uv.lock` |
 | `make agent-sandbox-clean` | Tear down the shared proxy container and the two networks; the inference stack is untouched |
 | `make agent-versions` | Compare the CLI pins against the npm registry, check-only |
 | `make agent-preflight` | Command-directory parity plus the supply-chain scan of both tool families |
@@ -287,8 +262,8 @@ so nothing of this survives the session.
 
 ## Reference implementation
 
-- `docker/agents/Dockerfile.agents` — three-stage build: uv source, Rust source with the
-  prefetched registry, node base with both CLIs and the lockfile environment.
+- `docker/agents/Dockerfile.agents` — two-stage build: uv source, then the node base with
+  both CLIs and the lockfile environment.
 - `docker/agents/proxy/Dockerfile.proxy` and `docker/agents/proxy/squid.conf` — the pinned
   squid and its deny-by-default allowlist.
 - `docker/agents/opencode.sandbox.json` — autoupdate and sharing off.
