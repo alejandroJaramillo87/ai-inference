@@ -175,7 +175,7 @@ then exits without running `uv lock` or `uv sync`.
 
 | Task | Command |
 |------|---------|
-| Sync environment (all groups and extras) | `make install` |
+| Sync environment (core and all groups) | `make install` |
 | Update dependencies (lock upgrade, sync, verify) | `make update` |
 | Run tests | `make test` |
 | Lint | `make lint` |

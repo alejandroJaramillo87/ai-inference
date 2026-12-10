@@ -50,7 +50,7 @@ Explanation of the multi-service AI inference orchestration implemented in docke
 
 ## Implementation Overview
 
-The docker-compose.inference.yaml implements a multi-service AI inference platform with defense-in-depth security. The orchestration manages seven distinct services across CPU and GPU resources, implementing strict isolation boundaries while maintaining controlled inter-service communication.
+The docker-compose.inference.yaml implements a multi-service AI inference platform with defense-in-depth security. The orchestration manages four services across CPU and GPU resources, implementing strict isolation boundaries while maintaining controlled inter-service communication.
 
 **Key Security Features:**
 - **Service isolation**: Each AI model runs in its own security-hardened container
@@ -288,17 +288,20 @@ deploy:
 ```yaml
 networks:
   ai-network:
+    driver: bridge
+    internal: false
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
 ```
 
 **Network Security:**
-- **No explicit configuration**: the network is declared by name only, so Docker applies its
-  defaults — the `bridge` driver, a Compose-assigned subnet, and `internal: false`. Do not
-  rely on a fixed subnet; nothing in the file pins one
-- **Bridge driver**: Layer 2 isolation between containers, inherited from the default
+- **Bridge driver**: Layer 2 isolation between containers
+- **Pinned subnet**: 172.20.0.0/16, declared explicitly
 - **Not internal**: containers can reach the network for image pulls and outbound requests
-- **Contrast with the agent sandbox**: `docker-compose.agents.yaml:151` *does* pin a subnet
-  (172.31.0.0/16) and declares `internal: true` for its egress-controlled network. The
-  inference network is deliberately the permissive one
+- **Contrast with the agent sandbox**: `docker-compose.agents.yaml:148` declares
+  `internal: true` (on 172.31.0.0/16) for its egress-controlled network. The inference
+  network is deliberately the permissive one
 
 ### Port Security
 
@@ -485,9 +488,9 @@ While explicit depends_on is commented out, services implement:
 ```yaml
 environment:
   - SERVER_PORT=8001
-  - MODEL_PATH=${LLAMA_MODEL:-${LLAMA_ZEN5_MODEL}}
-  - THREADS=16
-  - THREADS_BATCH=16
+  - MODEL_PATH=${LLAMA_CPU_MODEL:-${LLAMA_ZEN5_MODEL}}
+  - THREADS=${THREADS:-16}
+  - THREADS_BATCH=${THREADS_BATCH:-16}
 ```
 
 **Configuration Management:**
@@ -516,7 +519,7 @@ environment:
 **Environment Variable Usage**
 ```yaml
 # llama-cpu
-MODEL_PATH=${LLAMA_MODEL:-${LLAMA_ZEN5_MODEL}}
+MODEL_PATH=${LLAMA_CPU_MODEL:-${LLAMA_ZEN5_MODEL}}
 
 # llama-gpu
 MODEL_PATH=${LLAMA_GPU_MODEL}
@@ -527,7 +530,7 @@ MODEL_PATH=${VLLM_GPU_MODEL}
 
 **Path Strategy:**
 - **External configuration**: .env file contains actual paths
-- **Fallback support**: llama-cpu uses LLAMA_ZEN5_MODEL if LLAMA_MODEL unset
+- **Fallback support**: llama-cpu uses LLAMA_ZEN5_MODEL if LLAMA_CPU_MODEL unset
 - **Deployment flexibility**: Easy model switching without compose changes
 - **Security**: Paths validated by containers at startup
 - **Consistency**: Standardized MODEL_PATH variable across services

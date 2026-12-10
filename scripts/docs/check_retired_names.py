@@ -393,15 +393,6 @@ EXEMPT_FILES = {
     "scripts/docs/check_retired_names.py",
     # The unit tests, which assert on the table and so quote its keys.
     "tests/docs/test_retired_names.py",
-    # The make-target gate: its allowlist names retired targets that frozen
-    # records still print, and a retired name is exactly what an entry is.
-    "scripts/docs/check_make_targets.py",
-    # The sibling gate. Its KNOWN_ABSENT table is a curated list of references
-    # that name something absent on purpose, so a deleted file's name is
-    # exactly what an entry is made of -- the same argument this file makes
-    # for itself one line above. Narrow in practice: the table is a few dozen
-    # audited pairs, each carrying its own reason.
-    "scripts/docs/check_doc_refs.py",
 }
 
 

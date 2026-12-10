@@ -185,15 +185,18 @@ vLLM container implements isolated tmpfs for CUDA operations while other contain
 ### Network Segmentation
 
 **Bridge Network Isolation**
-Docker network `ai-network`, declared by name only so Docker supplies the defaults — the
-`bridge` driver, a Compose-assigned subnet, and `internal: false`:
+Docker network `ai-network`, a `bridge` network on a pinned subnet that is not internal:
 ```yaml
 networks:
   ai-network:
+    driver: bridge
+    internal: false
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
 ```
-No subnet is pinned here. The stack that does pin one is
-`docker-compose.agents.yaml`, whose egress-controlled network is `internal: true` on
-172.31.0.0/16.
+The egress-controlled network is the agent sandbox's, in `docker-compose.agents.yaml`:
+`internal: true` on 172.31.0.0/16.
 
 **Port Mapping Controls**
 Localhost-only port binding prevents external access:

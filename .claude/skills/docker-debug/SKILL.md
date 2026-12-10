@@ -13,15 +13,16 @@ For the llama.cpp / vLLM / open-webui stack defined in `docker-compose.inference
 
 ## Services and healthchecks
 
-Ports are published on the loopback interface only (`127.0.0.1:<port>:<port>`), and the
-published port equals the in-container port for every service.
+Ports are published on the loopback interface only. The three inference services publish
+the port they listen on (`127.0.0.1:<port>:<port>`); open-webui publishes host port 3000 to
+its in-container 8080 (`127.0.0.1:3000:8080`).
 
 | Service | Port | Healthcheck |
 |---------|------|-------------|
 | llama-cpu | 8001 | `curl -f http://localhost:8001/v1/health` |
 | llama-gpu | 8002 | `curl -f http://localhost:8002/v1/health` |
 | vllm-gpu | 8003 | `curl -f http://localhost:8003/health` |
-| open-webui | 3000 | container `:main`, no explicit healthcheck |
+| open-webui | 3000 (container 8080) | image `:latest` pinned by digest, no explicit healthcheck |
 
 Every service above starts with a plain `make up`.
 

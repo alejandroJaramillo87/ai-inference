@@ -14,7 +14,7 @@ three different amounts of ground, and the cheapest is the one everyone reaches 
 | Command | Runs | Proves | Where |
 |---------|------|--------|-------|
 | `make test` | the pytest suite with the hardware tiers deselected | the code agrees with its tests, in whichever environment tier the `[TIER]` line reports | workstation and sandbox |
-| `make quality` | format, lint, types, the lockfile, eleven documentation gates and shellcheck; never pytest | the code is clean and the documentation resolves against the tree | workstation and sandbox, with one `[SKIP]` in the sandbox |
+| `make quality` | format, lint, types, the lockfile, eleven documentation gates and shellcheck; never pytest | the code is clean and the documentation resolves against the tree | workstation and sandbox; the sandbox adds one `[SKIP]` |
 | `make quality-full` | `quality`, then `test`, then the `hw_smoke` tier; `HW=full` adds the deeper tier | the hardware does what the sandbox halves assumed | workstation only; refuses elsewhere |
 
 ## The layers
@@ -39,8 +39,10 @@ torch probe in `quality-full` all follow from one observation: a gate that silen
 checked nothing is indistinguishable from one that passed.
 
 **Read the output, not only the exit code.** The suite prints `[TIER] sandbox` or
-`[TIER] full` beside its summary, and `quality` prints `[SKIP]` for the one step a sandbox
-cannot run. A green run with skips in it is the weaker result.
+`[TIER] full` beside its summary, and `quality` prints `[SKIP]` for what it did not check:
+`uv lock --check` in a sandbox, whose egress cannot reach the cu130 index, and the two
+runbook-entries halves on any machine until a runbook entry names a check and is VERIFIED.
+Any other `[SKIP]` is a degraded run. A green run with skips in it is the weaker result.
 
 **One variable per question.** `HW=smoke|full` selects which hardware tier
 `quality-full` runs; `SUITE=platform|all` selects which subsystem `hardware-tests` runs;

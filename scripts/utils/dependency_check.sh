@@ -408,14 +408,6 @@ echo "Transparent Huge Pages: $THP_ENABLED"
 NUMA_NODES=$(lscpu | grep "NUMA node(s):" | awk '{print $3}')
 echo "NUMA Nodes: $NUMA_NODES"
 
-# HF Hub fast-transfer toggle (hf-transfer is a project dependency; the env var
-# activates it for accelerated model downloads).
-if [ "${HF_HUB_ENABLE_HF_TRANSFER:-}" = "1" ]; then
-    print_ok "HF_HUB_ENABLE_HF_TRANSFER: enabled"
-else
-    print_info "HF_HUB_ENABLE_HF_TRANSFER: not set (downloads use default transfer)"
-fi
-
 # Memory Allocator - Container Check (zen5_optimizer only)
 echo "Memory Allocator (CPU Container):"
 if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^llama-cpu$"; then

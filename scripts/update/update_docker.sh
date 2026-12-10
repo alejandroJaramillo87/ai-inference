@@ -67,5 +67,5 @@ echo "Docker CE: ${NEW_DOCKER_VERSION}"
 echo "Docker Compose: ${NEW_COMPOSE_VERSION}"
 echo "NVIDIA Container Toolkit: ${NEW_NCT_VERSION}"
 echo
-echo "Rebuild the GPU images to pick up the new runtime:"
-echo "  make build-gpu"
+echo "Rebuild the images to pick up the new runtime:"
+echo "  make rebuild"
