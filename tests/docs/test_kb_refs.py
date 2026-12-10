@@ -63,7 +63,8 @@ class TestCollectDefined:
     """Definition is a table row in one of the two ledgers, asserted against the tree."""
 
     def test_finds_ids_defined_in_the_live_ledger(self, mod, repo_root):
-        assert "KB-60" in mod.collect_defined(repo_root)
+        """KB-101, the vllm-gpu cache tmpfs, which the inference compose file cites."""
+        assert "KB-101" in mod.collect_defined(repo_root)
 
     def test_finds_ids_defined_in_the_frozen_archive(self, mod, repo_root):
         """The archive holds the closed history moved out of the ledger."""
@@ -84,8 +85,8 @@ class TestIsExempt:
         ("rel", "why"),
         [
             (
-                "docs/verification/archive/gemma-4-conformance_investigation.md",
-                "a frozen record; two ids it cites were retired in the 2026-08-08 reset",
+                "docs/verification/archive/ledger-archive.md",
+                "a frozen record; it defines ids, and what it cites is history",
             ),
             ("scripts/docs/check_kb_refs.py", "spells ids to define the patterns"),
         ],
@@ -97,8 +98,8 @@ class TestIsExempt:
         "rel",
         [
             "docs/verification/bugs/known-bugs.md",
-            "interp/harvest.py",
-            "docs/interp/README.md",
+            "docker-compose.inference.yaml",
+            "tests/inference/test_vllm_image_pins.py",
         ],
     )
     def test_living_files_are_in_scope(self, mod, rel):
@@ -115,7 +116,7 @@ def test_the_ledger_is_cited_from_source_code(mod, repo_root):
     cited_in_code = {
         kb_id
         for path in mod.iter_files(repo_root)
-        if path.suffix in {".py", ".rs", ".yaml"}
+        if path.suffix in {".py", ".yaml"}
         for _, kb_id in mod.extract_citations(path.read_text(encoding="utf-8"))
     }
     assert cited_in_code, "no source file cites a KB identifier"

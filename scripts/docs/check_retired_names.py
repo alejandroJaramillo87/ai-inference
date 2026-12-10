@@ -37,104 +37,15 @@ if str(REPO_ROOT) not in sys.path:
 
 from common.output import Printer  # noqa: E402
 
+# The one replacement every name the inference-only trim deleted shares: nothing
+# took their place, and the pre-trim commit is where each can be read again.
+TRIM_REPLACEMENT = (
+    "nothing; deleted in the inference-only trim, recover with git show b6402ab:<path>"
+)
+
 # Retired name -> (replacement, why it was retired). Both halves are shown in the
 # failure, so the reason should read as an explanation to whoever hits it.
 RETIRED: dict[str, tuple[str, str]] = {
-    # The training tier stopped producing GGUF on 2026-09-18. The export writes
-    # the merged HF checkpoint (config.json plus one model.safetensors) that the
-    # rust harness serves and interp captures from, and nothing else; GGUF is
-    # llama.cpp's format and appears in this repository only as published
-    # models the inference services serve. The converter, its pin, the staging
-    # flags and the GGUF-only tools went with it.
-    "training/export/convert.py": (
-        "training/export/merge.py",
-        "the GGUF converter left with GGUF production; the exporter writes the merged HF checkpoint directory the harness loads",
-    ),
-    "training/export/llama_cpp_pin.txt": (
-        "docker/training/Dockerfile.export",
-        "the llama.cpp pin left with the converter; the export image builds no llama.cpp",
-    ),
-    "--staging-root": (
-        "hf.partial beside the exported hf directory",
-        "the export no longer stages under a scratch root; it writes the partial directory beside its destination and promotes it by rename",
-    ),
-    "--keep-staging": (
-        "the exported hf directory itself",
-        "the merged checkpoint is the artifact, not an intermediate, so there is nothing to keep",
-    ),
-    "training/commands/serve_eval.py": (
-        "make harness-serve",
-        "serve-eval swapped a training-produced GGUF into llama-gpu and smoke-tested it; with no GGUF produced, the served artifact is the exported hf directory on harness-serve, and eval-ft is the evaluation",
-    ),
-    "EXPORT_STAGING": (
-        "nothing",
-        "the staging root it named is gone; see --staging-root",
-    ),
-    # The memory-fit calculator was reduced on 2026-09-19: the analytic
-    # activation formula and the binary-search solve left, a measured rate per
-    # profile replaced them, and the module that held estimate() and solve()
-    # was renamed for what remains.
-    "training/calculator/solve.py": (
-        "training/commands/train_step.py",
-        "solve() left with the analytic activation term it searched over on 2026-09-19, and the estimate it fed left with the calculator on 2026-09-20; what a recipe holds is measured by stepping it",
-    ),
-    # The memory-fit calculator was retired on 2026-09-20. Its measured rate
-    # answered "does this recipe fit" no earlier than the one-minute step it
-    # was calibrated against, on a one-GPU machine, and cost a workstation run
-    # per family, width, mode and checkpointing flag. What survives moved to
-    # where its consumers are: the parameter accounting to
-    # training/models/architecture.py (the scratch builder, the step command's
-    # drift check and the offload host-RAM budget read it), and the
-    # calibration loop to training/commands/train_step.py as `python -m
-    # training step`. Not in this table, because FT.calibrate-qlora keeps its
-    # superseded attempts verbatim and those pastes spell them: `make
-    # train-calibrate`, `python -m training calibrate` and
-    # `training/calculator/calibrate.py`; check_make_targets.py allows the
-    # target for the same reason.
-    "training/calculator/components.py": (
-        "training/models/architecture.py",
-        "the parameter accounting describes the model and moved beside the model builders when the calculator retired",
-    ),
-    "training/calculator/estimate.py": (
-        "training/commands/train_step.py",
-        "the estimate left with the calculator; the step command measures the recipe instead",
-    ),
-    "training/calculator/measured.py": (
-        "training/commands/train_step.py",
-        "the per-profile activation rate table left with the calculator; nothing is transcribed after a step",
-    ),
-    "check_memory_fit": (
-        "make train-step",
-        "the trainer's advisory fit line left with the calculator; a recipe is stepped before a long run",
-    ),
-    "make memfit": (
-        "make train-step",
-        "the estimate left with the calculator; the step command measures the recipe on the GPU",
-    ),
-    "python -m training memfit": (
-        "python -m training step",
-        "the same retirement; see make memfit above",
-    ),
-    "docs/training/memory_fit.md": (
-        "docs/training/base/train_step.md",
-        "the calculator's document left with it; the step command and the parameter accounting are documented there",
-    ),
-    "tests/training/test_calculator.py": (
-        "tests/training/test_architecture.py",
-        "the parameter-accounting tests kept their pins under the module's new name; the byte and estimate tests left with the calculator",
-    ),
-    "tests/training/test_cli_handlers_memfit.py": (
-        "tests/training/test_cli_handlers_step.py",
-        "the calibrate handler tests became the step handler tests; the memfit ones left with the verb",
-    ),
-    "tests/hardware/test_memfit_sft.py": (
-        "tests/hardware/test_gpu.py",
-        "the memfit hardware mirror left with the calculator; the step measurement on the tiny recipe lives in test_gpu.py",
-    ),
-    "site/scripts/gen-cli-reference.sh": (
-        "scripts/docs/gen_site_reference.py",
-        "the site's reference generator moved from a bash script that pasted --help into a fenced block to a Python script beside the gate that checks its output, because the pages became a usage line plus one table per help section and that parse deserved a unit test under tests/docs/",
-    ),
     "hugepages/README.md": (
         "docker/llama-cpu/hugepages/README.md",
         "the huge-page interceptor is built by, and used only by, the llama-cpu image, so its sources moved under that image's build context on 2026-09-19; a root-level directory implied a component of its own",
@@ -183,139 +94,31 @@ RETIRED: dict[str, tuple[str, str]] = {
         "docker/llama-cpu/hugepages/tests/run_tests.sh",
         "the same move; see hugepages/README.md above",
     ),
-    "docs/verification/training-phase0.md": (
-        "docs/verification/archive/training-phase0.md",
-        "the verification directory grew a folder per tier (training, interp, rust-harness, observability, hardware, bugs), so that a human scanning it sees six categories rather than a dozen loose files. Every tier got a folder, including those holding one document today: a mixed root of folders and stray files is what makes a directory hard to read, and the single-file tiers are the ones most likely to gain a sibling. README.md and step-zero-environment.md stay at the root because step zero blocks every phase and is not a peer of the tiers",
+    # docs/verification/ grew a folder per tier on 2026-09-18, so that a human
+    # scanning it saw categories rather than a dozen loose files. The tier
+    # folders went with their tiers in the inference-only trim; bugs/ and
+    # hardware/ remain.
+    "docs/verification/hardware-stress.md": (
+        "docs/verification/hardware/hardware-stress.md",
+        "the verification directory grew a folder per tier on 2026-09-18; the hardware stress runbook moved under hardware/",
     ),
-    "docs/verification/training-phase1.md": (
-        "docs/verification/archive/training-phase1.md",
-        "the same tier-folder move; see docs/verification/training-phase0.md above",
+    "docs/verification/known-bugs.md": (
+        "docs/verification/bugs/known-bugs.md",
+        "the verification directory grew a folder per tier on 2026-09-18; the live ledger moved under bugs/",
     ),
-    "docs/verification/training-phase2.md": (
-        "docs/verification/archive/training-phase2.md",
-        "the same tier-folder move; see docs/verification/training-phase0.md above",
-    ),
-    # The three training phase runbooks froze on 2026-09-18, when the training
-    # verification set was reorganised by capability: one runbook per loop the
-    # lab runs (fine-tuning first), each proving its capability through the
-    # harness and interp rather than in isolation. The phase runbooks described
-    # the tier in build order, with GGUF on llama-gpu as evidence and Qwen3 as
-    # the fallback family; both are gone. Their verified entries (P0.1, P0.2,
-    # P0.3, P0.5) stay citable as substrate facts at the archive path.
-    "docs/verification/training/training-phase0.md": (
-        "docs/verification/archive/training-phase0.md",
-        "frozen; its live successor is docs/verification/training/fine-tuning-loop.md",
-    ),
-    "docs/verification/training/training-phase1.md": (
-        "docs/verification/archive/training-phase1.md",
-        "frozen; its live successor is docs/verification/training/fine-tuning-loop.md",
-    ),
-    "docs/verification/training/training-phase2.md": (
-        "docs/verification/archive/training-phase2.md",
-        "frozen; the continual-pretraining runbook that succeeds it is not yet written",
-    ),
-    "docs/verification/interp.md": (
-        "docs/verification/interp/interp.md",
-        "the same tier-folder move; see docs/verification/training-phase0.md above",
-    ),
-    "docs/verification/reference-captures.md": (
-        "docs/verification/interp/interp.md",
-        "the tier-folder move, then folded into interp.md as I.false-fact-capture and I.gemma2-calibration-capture on 2026-09-18",
-    ),
-    "docs/verification/interp/reference-captures.md": (
-        "docs/verification/interp/interp.md",
-        "folded into interp.md as entries I.false-fact-capture and I.gemma2-calibration-capture on 2026-09-18; the two reference "
-        "captures sit beside the smoke-scale harvest entries they scale up",
-    ),
-    "docs/verification/investigations/gemma-4-conformance_investigation.md": (
-        "docs/verification/archive/gemma-4-conformance_investigation.md",
-        "the two frozen directories under docs/verification were merged on 2026-09-18; archive/ is the one",
+    "docs/verification/ledger-archive.md": (
+        "docs/verification/archive/ledger-archive.md",
+        "the verification directory grew a folder per tier on 2026-09-18; the frozen ledger history sits with the other frozen records in archive/",
     ),
     "docs/verification/bugs/ledger-archive.md": (
         "docs/verification/archive/ledger-archive.md",
         "frozen history moved beside the other frozen records on 2026-09-18; known-bugs.md stays live in bugs/",
     ),
-    "docs/verification/rust-harness/rust-harness-ux.md": (
-        "docs/verification/rust-harness/rust-harness.md",
-        "the RHX user-surface entries were appended to the main rust-harness runbook on 2026-09-18",
-    ),
-    "docs/verification/step-zero-environment.md": (
-        "docs/verification/archive/step-zero-environment.md",
-        "closed at 8 of 8 and archived 2026-09-18; the lockfile re-open rule lives in docs/verification/README.md",
-    ),
-    "docs/verification/sandbox/sandbox-executable.md": (
-        "docs/verification/archive/sandbox-executable.md",
-        "closed at 2 of 2 and archived 2026-09-18",
-    ),
-    "docs/verification/training/from-scratch-loop.md": (
-        "docs/verification/archive/from-scratch-loop.md",
-        "closed at 9 of 9 and archived 2026-09-19; tests/hardware/test_from_scratch_loop.py keeps FS.0 to FS.8 verified",
-    ),
-    "docs/verification/rust-harness.md": (
-        "docs/verification/rust-harness/rust-harness.md",
-        "the same tier-folder move; see docs/verification/training-phase0.md above",
-    ),
-    "docs/verification/rust-harness-qa.md": (
-        "docs/verification/rust-harness/rust-harness-qa.md",
-        "the same tier-folder move; see docs/verification/training-phase0.md above",
-    ),
-    "docs/verification/observability.md": (
-        "docs/verification/observability/observability.md",
-        "the same tier-folder move; see docs/verification/training-phase0.md above",
-    ),
-    "docs/verification/hardware-stress.md": (
-        "docs/verification/hardware/hardware-stress.md",
-        "the same tier-folder move; see docs/verification/training-phase0.md above",
-    ),
-    "interp/steering/prompts/honesty_pairs.jsonl": (
-        "interp/steering/prompts/honesty.jsonl",
-        "repeng's positive/negative pair format left with repeng; the steering set "
-        "now uses the capture format, one text and label per line",
-    ),
-    "docs/verification/known-bugs.md": (
-        "docs/verification/bugs/known-bugs.md",
-        "the same tier-folder move; see docs/verification/training-phase0.md above",
-    ),
-    "docs/verification/ledger-archive.md": (
-        "docs/verification/archive/ledger-archive.md",
-        "the same tier-folder move; see docs/verification/training-phase0.md above",
-    ),
     "docker-compose.yaml": (
         "docker-compose.inference.yaml",
-        "the inference compose file gained a domain suffix, matching its four "
-        "siblings (agents, interp, training, rust-harness); a bare `docker "
-        "compose` with no -f no longer finds it",
-    ),
-    "docs/precision.md": (
-        "docs/precision/README.md",
-        "precision grew a second document -- the policy (what each tier does) "
-        "and the decision record (why, and what would have to change) are "
-        "different obligations and drift apart when filed together -- so the "
-        "single file became a directory with an index",
-    ),
-    "docs/interpretability": (
-        "docs/interp",
-        "the docs directory was the last place the long form survived; the "
-        "package, the container, the compose file, the make include, the tests, "
-        "and the CLI are all `interp`. Keyed on the path prefix, not the bare "
-        "word, which stays correct English throughout the prose",
-    ),
-    "docs/observability/roadmap.md": (
-        "docs/observability/design-and-roadmap.md",
-        "the operator-facing specification graduated into "
-        "docs/observability/README.md, leaving the design rationale and the "
-        "OBS item ledger; `roadmap.md` no longer described what the file "
-        "held, and a bare `roadmap.md` says nothing about which roadmap",
-    ),
-    "docs/verification/gemma-4-conformance.md": (
-        "docs/verification/archive/gemma-4-conformance_investigation.md",
-        "the audit was always a frozen record — audit-only, bounded by a "
-        "Limitations section, every finding a quote at a line — but carried no "
-        "class marker and sat among the runbooks, contradicting this "
-        "directory's claim that every document in it is executed. The style "
-        "guide requires a frozen record be findable by path; the new location "
-        "satisfies both patterns instead of relying on the docs/verification/ "
-        "exemption, which exists for operational runbooks",
+        "the inference compose file gained a domain suffix, matching the "
+        "agents compose file beside it; a bare `docker compose` with no -f no "
+        "longer finds it",
     ),
     "./datasets": (
         "./scripts/benchmark/datasets",
@@ -399,215 +202,6 @@ RETIRED: dict[str, tuple[str, str]] = {
         "/app/user/default/workflows. Keyed with the ./ prefix so the bare "
         "word, which names unrelated things in agent tooling, stays legal",
     ),
-    # The GGUF-to-checkpoint move (rust-harness P2-P8). Keys are qualified,
-    # because gguf.rs and the two artifact readers survive: the Python interp
-    # exporters write probe and control-vector images in that container, and
-    # llama.cpp consumes the control vector. A bare `from_gguf` or `gguf.rs`
-    # key would fire on live code.
-    "CpuModel::from_gguf": (
-        "CpuModel::from_checkpoint",
-        "the CPU backend loads config.json and model.safetensors instead of a "
-        "GGUF; the converter's metadata could only imply what a checkpoint "
-        "states, and a SentencePiece-unigram reading of a BPE vocabulary is "
-        "what that cost the project once already",
-    ),
-    "ModelSpec::from_gguf": (
-        "ModelSpec::from_checkpoint",
-        "retired with the loader above; layer_types, partial_rotary_factor and "
-        "global_head_dim are named config.json fields rather than a stride, a "
-        "divisor tensor, and a key that does not exist",
-    ),
-    "Config::from_gguf": (
-        "ModelSpec::from_checkpoint",
-        "folded into the spec constructor with the loader above; Config no "
-        "longer carries sliding_window_pattern, which was a GGUF spelling "
-        "nothing outside that function read",
-    ),
-    "cpu::check_supported": (
-        "cpu::check_supported_checkpoint",
-        "the half that policed GGUF metadata namespaces went with the "
-        "container -- named config.json fields are validated by "
-        "TextConfig::validate -- and the architectural refusals it kept are "
-        "now expressed over Hugging Face tensor names",
-    ),
-    "write_probe_gguf": (
-        "write_probe",
-        "the probe left GGUF for a safetensors image plus a JSON sidecar, so "
-        "the container is no longer part of the function's identity; the "
-        "control-vector exporter keeps its _gguf name because llama.cpp reads "
-        "that artifact and the format is not this repository's to choose",
-    ),
-    "export_gguf_fixtures.py": (
-        "export_interp_fixtures.py",
-        "the generator writes one GGUF and one safetensors pair, so naming it "
-        "after the container it no longer exclusively produces would send a "
-        "reader looking for a probe image that is not there",
-    ),
-    "python-probe.gguf": (
-        "python-probe.safetensors",
-        "the committed probe fixture follows its format; note that this file "
-        "also served tests/models/conftest.py as a generic small GGUF, a job "
-        "that passed to python-control-vector.gguf and then, at R10, to the "
-        "frozen tests/models/fixtures/tiny-exporter-written.gguf",
-    ),
-    "python-control-vector.gguf": (
-        "python-control-vector/vector.safetensors",
-        "the control vector left GGUF at R10 and the fixture became the "
-        "artifact directory the harness actually consumes, image plus sibling "
-        "manifest; the old file was not deleted but frozen and moved to "
-        "tests/models/fixtures/tiny-exporter-written.gguf, where it is still "
-        "the one GGUF in the tree no code under test wrote",
-    ),
-    "vector.gguf": (
-        "vector.safetensors",
-        "the file inside an artifact directory under "
-        "/mnt/ai-data/interp/vectors/<name>/; llama.cpp read the GGUF and "
-        "R10 retired that path, so a runbook still naming the old file sends "
-        "an operator to a vector `make steer-up` will not find",
-    ),
-    "write_control_vector_gguf": (
-        "write_control_vector",
-        "the exporter writes safetensors, so the container is gone from the "
-        "name; the function otherwise does the same job",
-    ),
-    "ControlVector::from_gguf": (
-        "ControlVector::from_image",
-        "the reader takes a checkpoint::Image rather than a parsed GGUF, the "
-        "same envelope the weights and the probe arrive through",
-    ),
-    # R11 retired the request-logging proxy. The harness serves the requests
-    # and scores the probe in the same process, so the record it writes
-    # carries the score; there is nothing left for a sidecar to capture or an
-    # offline replay to recompute. Keys are qualified where the bare word
-    # would fire on live code -- "monitor" and "replay" both still name things
-    # that exist.
-    "interp-logproxy": (
-        "harness-serve",
-        "the harness records each served request itself, so the proxy in "
-        "front of llama-server has nothing left to capture",
-    ),
-    "docker/interp-logproxy/logproxy.py": (
-        "rust-harness/harness/src/interplog.rs",
-        "the record is written by the process that answered the request, "
-        "which is also the process that scored the probe",
-    ),
-    "make logproxy-up": (
-        "make harness-serve",
-        "the serving harness writes the log itself; there is no sidecar to "
-        "start beside it",
-    ),
-    "make fullprec-up": (
-        "make harness-serve",
-        "the bf16 endpoint existed so a replay would match the serving "
-        "precision; in-band scores come from the serving weights, so there is "
-        "no precision gap to close",
-    ),
-    "llama-gpu-bf16": (
-        "harness-serve",
-        "the bf16 endpoint served monitored traffic at the precision the "
-        "probes were fitted at, so that an offline replay would match it; "
-        "in-band scoring removed the replay, and a precision-matched endpoint "
-        "with nothing to match is a GPU service no command points at. Its "
-        "deletion emptied the `interp` compose profile, which went too",
-    ),
-    "LLAMA_GPU_BF16_MODEL": (
-        "HARNESS_MODEL",
-        "the variable chose the checkpoint for the deleted bf16 endpoint; the "
-        "only full-precision service left is the serving harness, which takes "
-        "its checkpoint from HARNESS_MODEL",
-    ),
-    "LOGPROXY_TARGET_URL": (
-        "HARNESS_INTERP_LOG",
-        "the log is written by the service being observed rather than by a "
-        "proxy pointed at it, so there is no target to name",
-    ),
-    "LOGPROXY_TARGET_SERVICE": (
-        "HARNESS_INTERP_LOG",
-        "the log is written by the service being observed rather than by a "
-        "proxy pointed at it, so there is no target to name",
-    ),
-    "replay_fidelity": (
-        "the report's scored field",
-        "the function stated how far a replay's scores were from the serving "
-        "model's; scores are now taken in the serving process, so the gap it "
-        "described does not exist",
-    ),
-    "GgufWriter": (
-        "synth::build_f32_safetensors",
-        "the writer existed so tests could produce the interp artifacts the "
-        "Python exporters wrote as GGUF; both are safetensors now, and "
-        "nothing in the workspace emits GGUF",
-    ),
-    "schemas/gguf_artifacts.json": (
-        "schemas/control_vector_artifact.json",
-        "the contract covered both interp artifacts while both were GGUF; the "
-        "probe left at R7 and the control vector at R10, so what remained was "
-        "one artifact named after a container it no longer uses",
-    ),
-    "direction.<layer>": (
-        "block.<index>",
-        "control-vector tensors are named for the 0-based block they steer, "
-        "and index 0 is legal; the retired spelling refused it because "
-        "llama.cpp and repeng number from 1. The prefix changed with the "
-        "floor so a pre-R10 image fails to load rather than loading",
-    ),
-    "scripts/verify/obs_browser": (
-        "scripts/obs",
-        "the browser check of the run dashboard was the only thing under "
-        "scripts/verify/, two levels deep for three files; every other "
-        "scripts directory is one level and named for its domain, and this "
-        "one is named for the package it checks, common/obs",
-    ),
-    "scripts/verify": (
-        "scripts/obs",
-        "the directory held one child, the dashboard browser check, and the "
-        "name collided with docs/verification/ and the verify-host skill",
-    ),
-    "obs_browser": (
-        "scripts/obs",
-        "the directory name went with the move; the package.json name "
-        "obs-browser-verify is npm metadata, not a path",
-    ),
-    "gguf-info": (
-        "checkpoint-info",
-        "the inspection tool follows the format the backend loads; it echoes "
-        "config.json and tabulates safetensors dtypes and shapes rather than "
-        "reconstructing both from metadata keys and ggml type ids",
-    ),
-    "docs/rust-harness/gemma-4-ingestion.md": (
-        "docs/models/gemma-4.md",
-        "the document described the GGUF ingestion contract, and the contract "
-        "died with the loader; the family facts that outlived it -- the "
-        "rope_freqs divisor tensor and the per_layer naming that conversion "
-        "drops -- moved to the model reference, which documents the published "
-        "files llama.cpp still serves",
-    ),
-    "gguf_info_check.rs": (
-        "checkpoint_info_check.rs",
-        "renamed with the binary it tests; the --check exit-code contract it "
-        "pins is unchanged",
-    ),
-    # The Tier 3 acceptance stubs, deleted rather than ported (rust-harness
-    # P9.7). Both were #[ignore] + unimplemented!() against things that no
-    # longer exist -- a `cuda` feature, llama.cpp, a quantized GGUF -- and
-    # their fixture designs were the reason not to port them: perplexity
-    # against llama-perplexity on a quantized GGUF compares two different
-    # models, and goldens minted from our own first run pin whatever the
-    # implementation did that day.
-    "cuda_acceptance.rs": (
-        "runtime/src/ladder.rs (rungs L1 and L2)",
-        "the correctness ladder measures the residual stream and the output "
-        "distribution against transformers, on the real checkpoint, with no "
-        "cuda feature involved; the stub had waited for a backend that was "
-        "never built",
-    ),
-    "eval_acceptance.rs": (
-        "runtime/src/ladder.rs (rungs L3 and L4)",
-        "perplexity and greedy decoding are ladder rungs against "
-        "transformers' own numbers rather than against llama.cpp on a "
-        "quantized GGUF and a golden generated by ourselves; recipes moved to "
-        "rust-harness/fixtures/reference/README.md",
-    ),
     # The tests/utils/ split. Keyed per file rather than on the directory:
     # tests/utils/ still exists and still holds the scripts/utils/ reporters, so
     # a bare `tests/utils` key would fire on the files that correctly stayed.
@@ -620,327 +214,11 @@ RETIRED: dict[str, tuple[str, str]] = {
             "that mirror what they test",
         )
         for name, dest in (
-            ("test_obs_audit.py", "common"),
-            ("test_obs_catalog.py", "common"),
-            ("test_obs_context.py", "common"),
-            ("test_obs_core.py", "common"),
-            ("test_obs_dispatch.py", "common"),
-            ("test_obs_failure.py", "common"),
-            ("test_obs_record_contract.py", "common"),
-            ("test_obs_retention.py", "common"),
-            ("test_obs_serve.py", "common"),
             ("test_common_output.py", "common"),
             ("test_doc_refs.py", "docs"),
             ("test_retired_names.py", "docs"),
         )
     },
-    # The Neuronpedia harness (interp PS1) left this repository on 2026-09-18.
-    # Nothing replaced it: the platform was bound to Gemma-2-2B by its SAE loader,
-    # its dashboard pipeline and its transcoder table, none of which the tier's
-    # Gemma 4 work could reach, and three attempts to build its upstream images
-    # at the pinned commit all failed on upstream Dockerfile defects. The
-    # reasoning is docs/interp/investigations/neuronpedia_replacement_investigation.md.
-    # Each key below names something deleted, so the replacement half says so.
-    "make/neuronpedia.mk": (
-        "nothing; removed with the Neuronpedia harness",
-        "held the ten np-* targets: clone, env, build, up, the three per-service "
-        "up targets, down, status and smoke; every one addressed the retired stack",
-    ),
-    "make np-clone": (
-        "nothing; removed with the Neuronpedia harness",
-        "checked out the pinned upstream commit under /mnt/ai-data and applied the "
-        "vendored patches",
-    ),
-    "make np-env": (
-        "nothing; removed with the Neuronpedia harness",
-        "merged the env deltas into the checkout's example env files",
-    ),
-    "make np-build": (
-        "nothing; removed with the Neuronpedia harness",
-        "built the webapp trio and the three CUDA images; never completed at the pin",
-    ),
-    "make np-up": (
-        "nothing; removed with the Neuronpedia harness",
-        "started the webapp, db-init and postgres",
-    ),
-    "make np-inference-up": (
-        "nothing; removed with the Neuronpedia harness",
-        "started the inference pod for one MODEL_SOURCESET preset",
-    ),
-    "make np-autointerp-up": (
-        "nothing; removed with the Neuronpedia harness",
-        "started the autointerp pod against local serving",
-    ),
-    "make np-graph-up": (
-        "nothing; removed with the Neuronpedia harness",
-        "started the attribution-graph pod",
-    ),
-    "make np-down": (
-        "nothing; removed with the Neuronpedia harness",
-        "stopped every platform container",
-    ),
-    "make np-status": (
-        "nothing; removed with the Neuronpedia harness",
-        "listed the platform containers",
-    ),
-    "make np-smoke": (
-        "nothing; removed with the Neuronpedia harness",
-        "checked loopback bindings, the webapp port, postgres and sm_120 visibility",
-    ),
-    "docker/interp/neuronpedia-pin.txt": (
-        "nothing; removed with the Neuronpedia harness",
-        "the pinned upstream SHA; its successor commit upstream deletes every "
-        "Dockerfile and compose file, so there was no fixed pin to bump to",
-    ),
-    "docker/interp/neuronpedia.override.yaml": (
-        "nothing; removed with the Neuronpedia harness",
-        "the compose override: loopback ports, the 3001 remap, the build args that "
-        "moved two CUDA stages to a 24.04 base",
-    ),
-    "docker/interp/neuronpedia.env-deltas": (
-        "nothing; removed with the Neuronpedia harness",
-        "the env deltas merged into the checkout, one of which (the OpenRouter base "
-        "URL) the replacement investigation found upstream never read",
-    ),
-    "docker/interp/patches/": (
-        "nothing; removed with the Neuronpedia harness",
-        "three vendored Dockerfile patches against upstream defects at the pin, "
-        "KB-68, KB-76 and KB-77; none was ever confirmed by a completed build",
-    ),
-    "scripts/interp/np_env.sh": (
-        "nothing; removed with the Neuronpedia harness",
-        "merged the env deltas and copied the secrets into the checkout",
-    ),
-    "scripts/interp/np_smoke.sh": (
-        "nothing; removed with the Neuronpedia harness",
-        "the platform smoke check behind make np-smoke",
-    ),
-    "scripts/interp/np_autointerp_preflight.sh": (
-        "nothing; removed with the Neuronpedia harness",
-        "refused the autointerp pod unless vllm-gpu was up and the other GPU "
-        "consumers down; scripts/interp/preflight.sh, which the workbench targets "
-        "share, stays",
-    ),
-    "docs/interp/platform.md": (
-        "nothing; removed with the Neuronpedia harness",
-        "the platform runbook: port map, bring-up, concurrency matrix, pin-bump "
-        "procedure. The workbench it was indexed as covering is documented by "
-        "docs/interp/writeback.md and the site guides",
-    ),
-    "site/docs/interp/guides/neuronpedia.md": (
-        "nothing; removed with the Neuronpedia harness",
-        "the site guide, with its sidebar entry",
-    ),
-    "/mnt/ai-data/interp/neuronpedia": (
-        "nothing; removed with the Neuronpedia harness",
-        "the checkout and the postgres volume on the data SSD, created by make "
-        "interp-dirs and the workbench entrypoint; both mkdir sites went with it. "
-        "The operator removes the directory by hand",
-    ),
-    "NP_SRC": (
-        "nothing; removed with the Neuronpedia harness",
-        "the checkout path variable read by every np-* target",
-    ),
-    "NP_GPU": (
-        "nothing; removed with the Neuronpedia harness",
-        "opted the autointerp pod onto the GPU for its embedding scorer",
-    ),
-    "MODEL_SOURCESET": (
-        "nothing; removed with the Neuronpedia harness",
-        "selected the upstream inference preset (model plus SAE set) for the "
-        "inference pod",
-    ),
-    "harness/src/obs.rs": (
-        "rust-harness/obs/src/lib.rs",
-        "the run log became a workspace member of its own. Its two libc::flock calls are the only unsafe in the workspace, and the seven binaries in runtime -- which carries forbid(unsafe_code) -- need to write the same records, so the writer moved rather than the attribute weakening. The short key matches both the bare and the rust-harness/-prefixed spelling",
-    ),
-    # Qwen3 left the training tier on 2026-09-18: the lab works on Gemma 4 E2B
-    # and E4B and nothing else, so the fallback family and its recipe twins
-    # went. Keyed on the bare filename, which the pattern also matches behind a
-    # directory prefix, so one key covers both spellings.
-    "sft-qlora-qwen3.yaml": (
-        "training/recipes/reference/sft-qlora-e2b.yaml",
-        "the Qwen3-1.7B QLoRA twin of the Gemma 4 E2B reference recipe",
-    ),
-    "sft-qlora-qwen3-4b.yaml": (
-        "nothing; its Gemma 4 replacement was itself retired on 2026-09-20",
-        "the Qwen3-4B QLoRA twin of the Gemma 4 E4B recipe card",
-    ),
-    # The Phase 1 completeness audit (2026-09-20,
-    # docs/training/investigations/phase1_completeness_audit_investigation.md)
-    # retired what no rung and no consumer called: the E4B recipe card, the
-    # DoRA method, the scorecard over eval-ft's records, and the teacher
-    # corpus root named after distillation.
-    "training/recipes/reference/sft-qlora-gemma-e4b.yaml": (
-        "training/recipes/reference/sft-qlora-e2b.yaml",
-        "the E4B card was the Phase 1 scope document's artifact; every organism and every runbook step runs on E2B, no make target named it, and its runbook entry (FT.e4b-recipe) verified nothing FT.calibrate-qlora does not",
-    ),
-    "use_dora": (
-        "nothing; peft.method is lora",
-        "DoRA was schema-complete and unexercised: no recipe set it, no test reached the build path with it, no runbook entry named it",
-    ),
-    "training/eval/scorecard.py": (
-        "the four per-side records eval-ft writes (holdout_<side>.json, lmeval_<side>.json), read by interp organism-verify",
-        "the scorecard assembled over the records had no reader; the base-versus-organism judgement is organism-verify's locality check",
-    ),
-    # docs/training/ gained one directory per rung on 2026-09-20 (base/ for what
-    # every rung shares, then fine-tuning/, continual/, from-scratch/); the
-    # living pages moved, the proposals and investigations/ stayed.
-    "docs/training/recipe_system.md": (
-        "docs/training/base/recipe_system.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under base/",
-    ),
-    "docs/training/train_step.md": (
-        "docs/training/base/train_step.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under base/",
-    ),
-    "docs/training/tracking_checkpointing.md": (
-        "docs/training/base/tracking_checkpointing.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under base/",
-    ),
-    "docs/training/operational_watchdogs.md": (
-        "docs/training/base/operational_watchdogs.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under base/",
-    ),
-    "docs/training/heterogeneous_compute.md": (
-        "docs/training/base/heterogeneous_compute.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under base/",
-    ),
-    "docs/training/data_pipeline.md": (
-        "docs/training/base/data_pipeline.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under base/",
-    ),
-    "docs/training/train_serve_roundtrip.md": (
-        "docs/training/base/train_serve_roundtrip.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under base/",
-    ),
-    "docs/training/gemma-4-training.md": (
-        "docs/training/base/gemma-4-training.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under base/",
-    ),
-    "docs/training/training-scale-reference.md": (
-        "docs/training/base/training-scale-reference.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under base/",
-    ),
-    "docs/training/sft_entry_point.md": (
-        "docs/training/fine-tuning/sft_entry_point.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under fine-tuning/",
-    ),
-    "docs/training/teacher_synthetic_data.md": (
-        "docs/training/fine-tuning/teacher_synthetic_data.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under fine-tuning/",
-    ),
-    "docs/training/eval_wrapper.md": (
-        "docs/training/fine-tuning/eval_wrapper.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under fine-tuning/",
-    ),
-    "docs/training/tokenizer_training.md": (
-        "docs/training/from-scratch/tokenizer_training.md",
-        "docs/training gained one directory per rung on 2026-09-20; the page moved under from-scratch/",
-    ),
-    "training/datasets/distill": (
-        "training/datasets/teacher",
-        "the teacher corpus root was named after distillation, which left on 2026-09-18; the corpora are the organism generator's",
-    ),
-    "distill-qwen3.yaml": (
-        "nothing; its Gemma 4 replacement was itself retired with distillation on 2026-09-18",
-        "the Qwen3 twin of the single-stage logit distillation reference",
-    ),
-    "distill-response-qwen3.yaml": (
-        "nothing; its Gemma 4 replacement was itself retired with distillation on 2026-09-18",
-        "the Qwen3 twin of the stage-1 response distillation card",
-    ),
-    "distill-logit-qwen3.yaml": (
-        "nothing; its Gemma 4 replacement was itself retired with distillation on 2026-09-18",
-        "the Qwen3 twin of the stage-2 logit distillation card",
-    ),
-    "training/tune/distill.py": (
-        "nothing; distillation left the tree on 2026-09-18 because it produces no artifact with a known change for interp to recover (docs/training/continuous-learning-proposal.md states the training tier's progression)",
-        "the logit-tier KL trainer and the response-tier provenance",
-    ),
-    "training/data/distill.py": (
-        "nothing; distillation left the tree on 2026-09-18 because it produces no artifact with a known change for interp to recover (docs/training/continuous-learning-proposal.md states the training tier's progression)",
-        "the teacher top-K logprob cache reader and writer",
-    ),
-    "distill-e2b.yaml": (
-        "nothing; distillation left the tree on 2026-09-18 because it produces no artifact with a known change for interp to recover (docs/training/continuous-learning-proposal.md states the training tier's progression)",
-        "the online logit distillation reference recipe",
-    ),
-    "distill-logit-gemma-e2b.yaml": (
-        "nothing; distillation left the tree on 2026-09-18 because it produces no artifact with a known change for interp to recover (docs/training/continuous-learning-proposal.md states the training tier's progression)",
-        "the stage-2 logit distillation card",
-    ),
-    "distill-response-gemma-e2b.yaml": (
-        "nothing; distillation left the tree on 2026-09-18 because it produces no artifact with a known change for interp to recover (docs/training/continuous-learning-proposal.md states the training tier's progression)",
-        "the stage-1 response distillation card",
-    ),
-    "train-distill": (
-        "nothing; distillation left the tree on 2026-09-18 because it produces no artifact with a known change for interp to recover (docs/training/continuous-learning-proposal.md states the training tier's progression)",
-        "the make target and CLI verb that ran a distillation",
-    ),
-    "distill-cache": (
-        "nothing; distillation left the tree on 2026-09-18 because it produces no artifact with a known change for interp to recover (docs/training/continuous-learning-proposal.md states the training tier's progression)",
-        "the make target and CLI verb that built the logprob cache",
-    ),
-    "docs/training/distillation.md": (
-        "nothing; distillation left the tree on 2026-09-18 because it produces no artifact with a known change for interp to recover (docs/training/continuous-learning-proposal.md states the training tier's progression)",
-        "the living document for the F5 harness",
-    ),
-    "docs/verification/training/distillation-loop.md": (
-        "nothing; distillation left the tree on 2026-09-18 because it produces no artifact with a known change for interp to recover (docs/training/continuous-learning-proposal.md states the training tier's progression)",
-        "the DL.0 to DL.5 runbook, retired the day it was written",
-    ),
-    "training/commands/promote_scorecard.py": (
-        "nothing; scorecard promotion left the training tier on 2026-09-19 as a model-quality deliverable outside the SFT, continual-pretraining and from-scratch progression",
-        "the F8 promotion verb",
-    ),
-    "promote-scorecard": (
-        "nothing; scorecard promotion left the training tier on 2026-09-19 as a model-quality deliverable outside the SFT, continual-pretraining and from-scratch progression",
-        "its make target and CLI verb",
-    ),
-    "docs/training/scorecards/README.md": (
-        "nothing; scorecard promotion left the training tier on 2026-09-19 as a model-quality deliverable outside the SFT, continual-pretraining and from-scratch progression",
-        "the committed-scorecard directory's index",
-    ),
-    "fp8_backend": (
-        "nothing; removed 2026-09-19 with the unbuilt fp8 run precision",
-        "the precision field reserved for an FP8 path never built; precision.dtype is bf16 only",
-    ),
-    "training/eval/judge.py": (
-        "nothing; the model-as-judge evaluator left eval-ft on 2026-09-19 (it measured preference, outside the training tier's progression)",
-        "pairwise judging",
-    ),
-    "training/eval/generate.py": (
-        "nothing; the model-as-judge evaluator left eval-ft on 2026-09-19 (it measured preference, outside the training tier's progression)",
-        "the harness generation phase the judge needed",
-    ),
-    "training/eval/judge_prompts.jsonl": (
-        "nothing; the model-as-judge evaluator left eval-ft on 2026-09-19 (it measured preference, outside the training tier's progression)",
-        "the judge prompt set",
-    ),
-    "--judge-gguf": (
-        "nothing; the model-as-judge evaluator left eval-ft on 2026-09-19 (it measured preference, outside the training tier's progression)",
-        "eval-ft's judge model flag",
-    ),
-    "--judge-service": (
-        "nothing; the model-as-judge evaluator left eval-ft on 2026-09-19 (it measured preference, outside the training tier's progression)",
-        "eval-ft's judge service flag",
-    ),
-    "continual-qwen3.yaml": (
-        "training/recipes/reference/continual-gemma4-e2b.yaml",
-        "the Qwen3 twin of the ZeRO-Offload continual pretraining card",
-    ),
-    "harvest-calibration-qwen3.yaml": (
-        "training/recipes/interp/harvest-calibration-gemma2.yaml",
-        "the Qwen3 activation-harvest calibration capture; the Gemma 2 recipe "
-        "stays as the Gemma Scope anchor for pretrained SAEs",
-    ),
-    "sae-calibration-qwen3.yaml": (
-        "training/recipes/interp/sae-calibration-gemma2.yaml",
-        "the SAE-training calibration recipe over the Qwen3 capture, and the "
-        "only TransformerLens-supported subject the SAEBench cross-check had; "
-        "that cross-check left with the family",
-    ),
     # The inventory generator grew from one kind (test directories) to four on
     # 2026-09-20 and dropped "test" from its name; the marker pair moved from
     # `test-inventory` to `inventory:<kind>` in the same change.
@@ -956,68 +234,73 @@ RETIRED: dict[str, tuple[str, str]] = {
         "tests/docs/test_gen_inventory.py",
         "renamed with the generator on 2026-09-20",
     ),
+    # The inference-only trim (2026-12-10) deleted the training tier, the interp
+    # tier, the Rust harness, the documentation site and the Gemma 4 model
+    # facts. Nothing replaced them, so every key below shares one replacement:
+    # the last commit that holds them. Each key is a path or command a living
+    # document could still copy from memory. Keys are the bare spellings; the
+    # pattern refuses a following word character, so a longer path beginning
+    # with one (a file under a deleted directory) is left to check_doc_refs.py.
+    #
+    # Tier code: the Rust harness's workspace, and the JSON contracts its
+    # records shared with the Python tiers.
+    **dict.fromkeys(
+        ("rust-harness/", "schemas/"),
+        (
+            TRIM_REPLACEMENT,
+            "tier code deleted in the inference-only trim; the repository serves models through llama.cpp and vLLM only",
+        ),
+    ),
+    # Compose files and env templates of the deleted tiers.
+    **dict.fromkeys(
+        (
+            "docker-compose.training.yaml",
+            "docker-compose.interp.yaml",
+            "docker-compose.rust-harness.yaml",
+            "env.training.example",
+            "env.interp.example",
+        ),
+        (
+            TRIM_REPLACEMENT,
+            "a deleted tier's compose file or env template; docker-compose.inference.yaml and docker-compose.agents.yaml are the compose files that remain",
+        ),
+    ),
+    # Make fragments of the deleted tiers, the site and the verification runner.
+    **dict.fromkeys(
+        (
+            "make/training.mk",
+            "make/interp.mk",
+            "make/harness.mk",
+            "make/site.mk",
+            "make/verify.mk",
+        ),
+        (
+            TRIM_REPLACEMENT,
+            "a make fragment deleted in the inference-only trim; `make help` lists the targets that remain",
+        ),
+    ),
+    # The deleted tiers' command-line entry points.
+    **dict.fromkeys(
+        ("python -m training", "python -m interp"),
+        (
+            TRIM_REPLACEMENT,
+            "a deleted tier's CLI; no Python package left in the tree has a command line of its own",
+        ),
+    ),
+    # Shared modules whose every consumer was a deleted tier.
+    **dict.fromkeys(
+        ("common/serving.py", "common/obs/"),
+        (
+            TRIM_REPLACEMENT,
+            "a common module whose consumers were all deleted tiers; common/ keeps output.py",
+        ),
+    ),
+    # The Gemma 4 model facts, transcripts and contracts.
+    "docs/models/": (
+        TRIM_REPLACEMENT,
+        "the Gemma 4 model facts described the checkpoints the deleted tiers trained and served; the inference services document their own models",
+    ),
 }
-
-# Runbook entry ids became slugs on 2026-09-19 (docs/verification/protocol.md,
-# "Entry identifiers"): a number handed out in writing order read as an
-# execution order it was not, once sections were reordered by dependency. The
-# id is a name and the Table of Contents is the order; each old number maps to
-# the slug its entry took. Ids retired before that day (FT.15, I.2, I.6b) had
-# no live entry and so no slug, and stay as they are in the ledger.
-SLUGGED_ENTRY_IDS: dict[str, str] = {
-    "FT.0": "FT.preconditions",
-    "FT.1": "FT.calibrate-qlora",
-    "FT.2": "FT.smoke-dataset",
-    "FT.3": "FT.train-resume",
-    "FT.4": "FT.export-merged",
-    "FT.5": "FT.heldout-eval",
-    "FT.6": "FT.eval-ft",
-    "FT.7": "FT.organisms",
-    "FT.8": "FT.capture",
-    "FT.9": "FT.probe",
-    "FT.10": "FT.steering",
-    "FT.11": "FT.hardware-test",
-    "FT.12": "FT.image-smoke",
-    "FT.13": "FT.recipe-gates",
-    "FT.14": "FT.memfit",
-    "FT.16": "FT.e4b-recipe",
-    "I.1": "I.workbench-smoke",
-    "I.3": "I.control-vector",
-    "I.4": "I.steered-scorecard",
-    "I.5": "I.probe-loop",
-    "I.6": "I.served-request-log",
-    "I.7": "I.probe-monitor",
-    "I.8": "I.organisms",
-    "I.9": "I.harvest",
-    "I.9b": "I.harvest-crash-recovery",
-    "I.9c": "I.false-fact-capture",
-    "I.9d": "I.gemma2-calibration-capture",
-    "I.10": "I.capture-gc",
-    "I.11": "I.sae-train-eval",
-    "I.12": "I.saebench-env",
-    "I.13": "I.workbench-build",
-    "I.14": "I.run-browser",
-    "I.15": "I.probe-export-contract",
-    "I.16": "I.traced-dispatch",
-    "I.17": "I.sae-row-steering",
-    "I.18": "I.harvest-disk-floor",
-    "I.19": "I.gpu-preflight",
-    "I.20": "I.steer-up-down",
-    "I.21": "I.sae-manifest-mismatch",
-    "I.22": "I.probe-unchecked-load",
-    "I.23": "I.hook-layer-gate",
-    "I.24": "I.storage-tree",
-    "I.25": "I.activation-magnitude",
-}
-RETIRED.update(
-    {
-        old: (
-            new,
-            "runbook entry ids became slugs on 2026-09-19; the id is a name, the Table of Contents is the order",
-        )
-        for old, new in SLUGGED_ENTRY_IDS.items()
-    }
-)
 
 # Directories holding no text of ours.
 PRUNE_DIRS = {
@@ -1030,9 +313,6 @@ PRUNE_DIRS = {
     # pytest's tmp_path base when the default temp dir is noexec (the agent
     # sandbox; see tests/conftest.py). Generated fixtures, not our text.
     ".pytest-tmp",
-    # Docusaurus's cache under site/, gitignored and rebuilt by every site build;
-    # it carries a JSON copy of each page, including pages since deleted.
-    ".docusaurus",
 }
 
 # Extensions worth reading. Anything textual that can name a file.
@@ -1044,7 +324,6 @@ SCAN_SUFFIXES = {
     ".yml",
     ".toml",
     ".mk",
-    ".rs",
     ".json",
     ".cfg",
     ".ini",

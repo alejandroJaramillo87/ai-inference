@@ -9,13 +9,12 @@ class, a bold class line standing where the description paragraph goes, a child
 directory with no README -- and the --check mode the quality gate runs, which
 must pass on a freshly written table and fail once the README is edited by hand.
 The gate adds a structural rule, that every directory under a hub is documented
-by a table, and that is pinned on a scratch hub too. The scripts kind reads a
-header comment rather than a docstring, so the shapes those headers take in the
-tree are pinned one each; the contracts kind derives a direction from two path
-lists; the roster kinds read frontmatter from a fixed place under the root; the
-two Rust kinds read a crate's `/* name — sentence */` banners and count its test
-attributes, in every form the workspace uses; the build kind reads a Dockerfile's
-leading `#` block the way the scripts kind reads a shell header.
+by a table, and that is pinned on a scratch hub too, along with the directory
+a deleted package leaves behind holding nothing but caches, which is not one to
+document. The scripts kind reads a header comment rather than a docstring, so
+the shapes those headers take in the tree are pinned one each; the roster kinds
+read frontmatter from a fixed place under the root; the build kind reads a
+Dockerfile's leading `#` block the way the scripts kind reads a shell header.
 
 Fixtures are scratch trees rather than the repository, so the tests do not turn
 red the next time a module is added.
@@ -37,7 +36,7 @@ SCRIPT = REPO_ROOT / "scripts" / "docs" / "gen_inventory.py"
 GATE = REPO_ROOT / "scripts" / "docs" / "check_inventory.py"
 
 TESTS_README = """\
-# tests/training
+# tests/inference
 
 Hand-written prose above the markers.
 
@@ -46,7 +45,7 @@ Hand-written prose above the markers.
 """
 
 ONE = '''\
-"""training/models/head_loss.py: the chunked head loss. Second sentence."""
+"""scripts/benchmark/server-bench.py: the throughput benchmark. Second sentence."""
 
 
 def test_alpha():
@@ -125,36 +124,6 @@ SHELL_HEADERS = {
     "none.sh": "#!/bin/bash\necho hi\n",
 }
 
-MJS = """/*
- * check.mjs — real-browser verification for the dashboard.
- *
- * Detail.
- */
-import fs from "node:fs";
-"""
-
-RUST_FILES = {
-    "src/lib.rs": "/*\n * runtime — inference engine library crate.\n *\n * Detail.\n */\n\npub mod model;\n",
-    "src/model/cpu.rs": (
-        "/*\n * cpu — the f32 reference backend. Second sentence.\n */\n\n"
-        "#[cfg(test)]\nmod tests {\n    #[test]\n    fn a() {}\n\n    #[test]\n    fn b() {}\n}\n"
-    ),
-    "src/bin/tool.rs": "/*\n * tool.rs — dumps a checkpoint's config.\n */\n\nfn main() {}\n",
-    "tests/e2e.rs": (
-        "/*\n * e2e — the loop end to end.\n */\n\n"
-        "#[tokio::test(start_paused = true)]\nasync fn runs() {}\n"
-    ),
-    "tests/surface.rs": "/*\n * surface.rs — `--status` through the binary.\n */\n\n#[test]\nfn ok() {}\n",
-}
-
-CONTRACT = """{
-  "contract": "%s",
-  "description": "%s",
-  "writers": %s,
-  "readers": %s
-}
-"""
-
 
 @pytest.fixture(scope="module")
 def mod():
@@ -168,9 +137,9 @@ def mod():
 @pytest.fixture()
 def tree(tmp_path):
     """A scratch root: a test directory, a package with a subpackage, and pages."""
-    tests = tmp_path / "tests" / "training"
+    tests = tmp_path / "tests" / "inference"
     tests.mkdir(parents=True)
-    (tests / "test_head_loss.py").write_text(ONE, encoding="utf-8")
+    (tests / "test_bench.py").write_text(ONE, encoding="utf-8")
     (tests / "test_lock.py").write_text(TWO, encoding="utf-8")
     (tests / "README.md").write_text(TESTS_README, encoding="utf-8")
 
@@ -214,9 +183,9 @@ class TestFirstSentence:
         assert mod.first_sentence("One thing. Another thing.") == "One thing."
 
     def test_a_period_inside_a_path_does_not_end_it(self, mod):
-        text = "training/models/head_loss.py: the chunked head loss. More."
+        text = "scripts/benchmark/server-bench.py: the throughput benchmark. More."
         assert mod.first_sentence(text) == (
-            "training/models/head_loss.py: the chunked head loss."
+            "scripts/benchmark/server-bench.py: the throughput benchmark."
         )
 
     def test_a_wrapped_sentence_collapses_to_one_line(self, mod):
@@ -257,12 +226,12 @@ class TestDescription:
 
 class TestRows:
     def test_module_level_and_class_nested_tests_are_counted(self, mod, tree):
-        rows = mod.rows_tests(tree / "tests" / "training", tree)
+        rows = mod.rows_tests(tree / "tests" / "inference", tree)
         # test_lock.py declares two methods in TestLock, one module-level
         # function, and one function nested inside it that pytest never
         # collects.
         assert [(n, c) for n, c, _ in rows] == [
-            ("test_head_loss.py", "2"),
+            ("test_bench.py", "2"),
             ("test_lock.py", "3"),
         ]
 
@@ -277,6 +246,22 @@ class TestRows:
         assert mod.rows_dirs(tree / "pkg", tree) == [
             ("sub", "The subpackage's own description.")
         ]
+
+    def test_a_directory_holding_only_caches_is_not_listed(self, mod, tree):
+        """What a deleted package leaves in a checkout: caches git never tracked.
+
+        The directory has a child that is not itself a cache, so only a walk
+        of the whole subtree finds that nothing in it is a file to document.
+        """
+        gone = tree / "pkg" / "gone"
+        (gone / "__pycache__").mkdir(parents=True)
+        (gone / "__pycache__" / "a.pyc").write_bytes(b"")
+        (gone / "inner" / "__pycache__").mkdir(parents=True)
+        (gone / "inner" / "__pycache__" / "b.pyc").write_bytes(b"")
+        assert [row[0] for row in mod.rows_dirs(tree / "pkg", tree)] == ["sub"]
+        (gone / "inner" / "kept.py").write_text("", encoding="utf-8")
+        with pytest.raises(ValueError, match="pkg/gone/ has no README.md"):
+            mod.rows_dirs(tree / "pkg", tree)
 
     def test_hidden_directories_are_not_listed(self, mod, tree):
         (tree / "pkg" / ".cache").mkdir()
@@ -318,7 +303,6 @@ class TestScripts:
     def scripts(self, tmp_path):
         for name, text in SHELL_HEADERS.items():
             (tmp_path / name).write_text(text, encoding="utf-8")
-        (tmp_path / "check.mjs").write_text(MJS, encoding="utf-8")
         (tmp_path / "tool.py").write_text('"""Tool. More."""\n', encoding="utf-8")
         return tmp_path
 
@@ -330,7 +314,6 @@ class TestScripts:
             ("bare.sh", "Compare the pins."),
             ("stale_name.sh", "This script updates cuDNN."),
             ("set_first.sh", "Preflight (I1)."),
-            ("check.mjs", "Real-browser verification for the dashboard."),
             ("tool.py", "Tool."),
         ],
     )
@@ -343,29 +326,29 @@ class TestScripts:
         with pytest.raises(ValueError, match="none.sh has no header comment"):
             mod.rows_scripts(scripts, scripts)
 
-    def test_rows_list_shell_python_and_modules_only(self, mod, scripts):
+    def test_rows_list_shell_and_python_only(self, mod, scripts):
         (scripts / "none.sh").unlink()
         (scripts / "README.md").write_text("# x\n", encoding="utf-8")
         (scripts / "package.json").write_text("{}", encoding="utf-8")
         names = {row[0] for row in mod.rows_scripts(scripts, scripts)}
-        assert names == ({*SHELL_HEADERS} - {"none.sh"}) | {"check.mjs", "tool.py"}
+        assert names == ({*SHELL_HEADERS} - {"none.sh"}) | {"tool.py"}
 
 
 MK_TARGETS = """\
-##@ Rust harness (separate compose file)
+##@ Service (separate compose file)
 
-.PHONY: harness-build harness-run
+.PHONY: svc-build svc-run
 
-harness-build: ## Build the image
+svc-build: ## Build the image
 \tdocker compose build
 
-harness-run: ## Run a one-shot task
-\tdocker compose run --rm harness $(ARGS)
+svc-run: ## Run a one-shot task
+\tdocker compose run --rm svc $(ARGS)
 
 _internal:
 \t@true
 
-harness-serve: ## Serve the model
+svc-serve: ## Serve the model
 \tdocker compose up -d
 """
 
@@ -380,7 +363,7 @@ demo: ## Run the demo
 class TestFragments:
     @pytest.fixture()
     def fragments(self, tmp_path):
-        (tmp_path / "harness.mk").write_text(MK_TARGETS, encoding="utf-8")
+        (tmp_path / "svc.mk").write_text(MK_TARGETS, encoding="utf-8")
         (tmp_path / "README.md").write_text("# x\n", encoding="utf-8")
         return tmp_path
 
@@ -388,9 +371,9 @@ class TestFragments:
         rows = mod.rows_fragments(fragments, fragments)
         assert rows == [
             (
-                "harness.mk",
-                "Rust harness (separate compose file)",
-                "`harness-build`, `harness-run`, `harness-serve`",
+                "svc.mk",
+                "Service (separate compose file)",
+                "`svc-build`, `svc-run`, `svc-serve`",
             )
         ]
 
@@ -398,97 +381,6 @@ class TestFragments:
         (fragments / "quickstart.mk").write_text(MK_NO_SECTION, encoding="utf-8")
         with pytest.raises(ValueError, match="quickstart.mk: no ##@ section line"):
             mod.rows_fragments(fragments, fragments)
-
-
-class TestRust:
-    @pytest.fixture()
-    def crate(self, tmp_path):
-        for name, text in RUST_FILES.items():
-            path = tmp_path / "runtime" / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
-        return tmp_path / "runtime"
-
-    def test_sources_are_rostered_recursively_with_their_test_counts(self, mod, crate):
-        assert mod.rows_rust(crate, crate.parent) == [
-            ("src/bin/tool.rs", "0", "Dumps a checkpoint's config."),
-            ("src/lib.rs", "0", "Inference engine library crate."),
-            ("src/model/cpu.rs", "2", "The f32 reference backend."),
-        ]
-
-    def test_integration_tests_count_every_attribute_form(self, mod, crate):
-        assert mod.rows_rust_tests(crate, crate.parent) == [
-            ("tests/e2e.rs", "1", "The loop end to end."),
-            ("tests/surface.rs", "1", "`--status` through the binary."),
-        ]
-
-    def test_a_test_file_declaring_no_test_is_named(self, mod, crate):
-        (crate / "tests" / "empty.rs").write_text(
-            "/*\n * empty — nothing yet.\n */\n", encoding="utf-8"
-        )
-        with pytest.raises(ValueError, match="runtime/tests/empty.rs declares no test"):
-            mod.rows_rust_tests(crate, crate.parent)
-
-    def test_a_source_without_a_banner_is_named(self, mod, crate):
-        (crate / "src" / "bare.rs").write_text("pub fn f() {}\n", encoding="utf-8")
-        with pytest.raises(
-            ValueError, match="runtime/src/bare.rs has no header comment"
-        ):
-            mod.rows_rust(crate, crate.parent)
-
-    def test_a_bare_word_before_prose_is_kept(self, mod):
-        # `kv — sizing` drops the name; `Preflight (I1)` has no dash and is prose.
-        assert mod.header_paragraph(
-            ["kv — KV cache sizing. More."], Path("x"), Path(".")
-        ) == ("KV cache sizing.")
-        assert mod.header_paragraph(["Preflight (I1)"], Path("x"), Path(".")) == (
-            "Preflight (I1)."
-        )
-
-
-class TestContracts:
-    @pytest.fixture()
-    def schemas(self, tmp_path):
-        (tmp_path / "both.json").write_text(
-            CONTRACT
-            % (
-                "both",
-                "A record both sides write. More.",
-                '["common/obs/core.py", "rust-harness/obs/src/lib.rs"]',
-                '["common/obs/catalog.py"]',
-            ),
-            encoding="utf-8",
-        )
-        (tmp_path / "one_sided.json").write_text(
-            CONTRACT % ("one", "Rust only.", '["rust-harness/harness/src/a.rs"]', "[]"),
-            encoding="utf-8",
-        )
-        (tmp_path / "facts.json").write_text(
-            CONTRACT
-            % (
-                "facts",
-                "Values from upstream.",
-                '["google/gemma-4 config.json"]',
-                '["rust-harness/x.rs", "interp (reads width)", "docs/models/a.md"]',
-            ),
-            encoding="utf-8",
-        )
-        return tmp_path
-
-    def test_direction_is_derived_from_the_two_lists(self, mod, schemas):
-        rows = {row[0]: row[2] for row in mod.rows_contracts(schemas, schemas)}
-        assert rows["both.json"] == "Rust and Python write, Python reads"
-        assert rows["one_sided.json"] == "Rust writes, no reader yet"
-        assert rows["facts.json"] == "Upstream writes, Rust, Python and Upstream read"
-
-    def test_the_seam_is_the_descriptions_first_sentence(self, mod, schemas):
-        rows = {row[0]: row[1] for row in mod.rows_contracts(schemas, schemas)}
-        assert rows["both.json"] == "A record both sides write."
-
-    def test_a_contract_without_a_description_is_named(self, mod, schemas):
-        (schemas / "bare.json").write_text('{"writers": ["x"]}', encoding="utf-8")
-        with pytest.raises(ValueError, match="bare.json has no description"):
-            mod.rows_contracts(schemas, schemas)
 
 
 class TestRoster:
@@ -551,13 +443,13 @@ class TestRoster:
 class TestRenderTable:
     def test_tests_rows_under_the_three_columns(self, mod, tree):
         table = mod.render_table(
-            "tests", mod.rows_tests(tree / "tests" / "training", tree)
+            "tests", mod.rows_tests(tree / "tests" / "inference", tree)
         )
         assert table.splitlines() == [
             "| File | Tests | Covers |",
             "|------|-------|--------|",
-            "| `test_head_loss.py` | 2 | training/models/head_loss.py: "
-            "the chunked head loss. |",
+            "| `test_bench.py` | 2 | scripts/benchmark/server-bench.py: "
+            "the throughput benchmark. |",
             "| `test_lock.py` | 3 | D9 run lock: acquire, release, and staleness. |",
         ]
 
@@ -602,7 +494,7 @@ class TestGenerate:
     def test_every_table_is_spliced_between_its_markers(self, tree):
         result = run(SCRIPT, "--root", str(tree))
         assert result.returncode == 0, result.stderr
-        text = (tree / "tests" / "training" / "README.md").read_text()
+        text = (tree / "tests" / "inference" / "README.md").read_text()
         assert "Hand-written prose above the markers." in text
         assert "| `test_lock.py` | 3 |" in text
         assert text.index("<!-- inventory:tests:start -->") < text.index("| File |")
@@ -622,29 +514,29 @@ class TestGenerate:
 
     def test_regenerating_replaces_the_previous_table(self, tree):
         assert run(SCRIPT, "--root", str(tree)).returncode == 0
-        (tree / "tests" / "training" / "test_head_loss.py").unlink()
+        (tree / "tests" / "inference" / "test_bench.py").unlink()
         assert run(SCRIPT, "--root", str(tree)).returncode == 0
-        text = (tree / "tests" / "training" / "README.md").read_text()
-        assert "test_head_loss.py" not in text
+        text = (tree / "tests" / "inference" / "README.md").read_text()
+        assert "test_bench.py" not in text
         assert text.count("| File | Tests | Covers |") == 1
 
     def test_a_module_without_a_docstring_is_named_and_fails(self, tree):
-        (tree / "tests" / "training" / "test_bare.py").write_text(
+        (tree / "tests" / "inference" / "test_bare.py").write_text(
             "def test_x():\n    pass\n", encoding="utf-8"
         )
         result = run(SCRIPT, "--root", str(tree))
         assert result.returncode == 1
-        assert "tests/training/test_bare.py has no module docstring" in result.stderr
+        assert "tests/inference/test_bare.py has no module docstring" in result.stderr
 
     def test_a_readme_named_without_markers_fails(self, tree):
-        readme = tree / "tests" / "training" / "README.md"
-        readme.write_text("# tests/training\n\nNo markers here.\n", encoding="utf-8")
-        result = run(SCRIPT, "--root", str(tree), "tests/training/README.md")
+        readme = tree / "tests" / "inference" / "README.md"
+        readme.write_text("# tests/inference\n\nNo markers here.\n", encoding="utf-8")
+        result = run(SCRIPT, "--root", str(tree), "tests/inference/README.md")
         assert result.returncode == 1
         assert "carries no inventory markers" in result.stderr
 
     def test_a_directory_with_nothing_to_list_fails(self, tree):
-        for path in (tree / "tests" / "training").glob("test_*.py"):
+        for path in (tree / "tests" / "inference").glob("test_*.py"):
             path.unlink()
         result = run(SCRIPT, "--root", str(tree))
         assert result.returncode == 1
@@ -656,11 +548,11 @@ class TestCheck:
         assert run(SCRIPT, "--root", str(tree)).returncode == 0
         result = run(SCRIPT, "--root", str(tree), "--check")
         assert result.returncode == 0, result.stderr
-        assert "tests/training/README.md tests: 2 rows" in result.stderr
+        assert "tests/inference/README.md tests: 2 rows" in result.stderr
 
     def test_check_fails_and_prints_the_difference_after_a_hand_edit(self, tree):
         assert run(SCRIPT, "--root", str(tree)).returncode == 0
-        readme = tree / "tests" / "training" / "README.md"
+        readme = tree / "tests" / "inference" / "README.md"
         readme.write_text(
             readme.read_text().replace(
                 "| `test_lock.py` | 3 |", "| `test_lock.py` | 9 |"
@@ -672,7 +564,7 @@ class TestCheck:
         assert "is stale" in result.stderr
         assert "-| `test_lock.py` | 9 |" in result.stderr
         assert "+| `test_lock.py` | 3 |" in result.stderr
-        assert "gen_inventory.py tests/training/README.md" in result.stderr
+        assert "gen_inventory.py tests/inference/README.md" in result.stderr
 
     def test_check_fails_when_a_module_is_added_without_regenerating(self, tree):
         assert run(SCRIPT, "--root", str(tree)).returncode == 0
@@ -681,9 +573,9 @@ class TestCheck:
 
     def test_check_does_not_write_the_readme(self, tree):
         assert run(SCRIPT, "--root", str(tree)).returncode == 0
-        readme = tree / "tests" / "training" / "README.md"
+        readme = tree / "tests" / "inference" / "README.md"
         before = readme.read_text()
-        (tree / "tests" / "training" / "test_head_loss.py").unlink()
+        (tree / "tests" / "inference" / "test_bench.py").unlink()
         assert run(SCRIPT, "--root", str(tree), "--check").returncode == 1
         assert readme.read_text() == before
 
@@ -722,28 +614,16 @@ class TestBuild:
 class TestGate:
     @pytest.fixture()
     def hubs(self, tree):
-        """The scratch tree with both hub roots the gate requires."""
+        """The scratch tree with every hub root the gate requires."""
         tests = tree / "tests" / "README.md"
         tests.write_text(
             "# tests\n\nThe suite.\n\n<!-- inventory:dirs:start -->\n"
             "<!-- inventory:dirs:end -->\n",
             encoding="utf-8",
         )
-        (tree / "pkg").rename(tree / "training")
-        # The subpackage is a package, so the rule wants a table in its README.
-        (tree / "training" / "sub" / "README.md").write_text(
-            "# sub\n\nThe subpackage.\n\n<!-- inventory:modules:start -->\n"
-            "<!-- inventory:modules:end -->\n",
-            encoding="utf-8",
-        )
-        (tree / "training" / "sub" / "leaf.py").write_text(
-            '"""Leaf."""\n', encoding="utf-8"
-        )
         # The other hub roots, each with one documented child.
         for hub, kind, leaf, text in (
-            ("common", "modules", "leaf.py", '"""Leaf."""\n'),
             ("scripts", "scripts", "leaf.sh", "#!/bin/bash\n# Leaf.\n"),
-            ("interp", "modules", "leaf.py", '"""Leaf."""\n'),
             ("docker", "build", "Dockerfile.leaf", "# Leaf.\nFROM x\n"),
         ):
             child = tree / hub / "child"
@@ -759,22 +639,6 @@ class TestGate:
                 "<!-- inventory:dirs:end -->\n",
                 encoding="utf-8",
             )
-        # The Rust hub: one crate, documented by its sources table.
-        crate = tree / "rust-harness" / "obs"
-        (crate / "src").mkdir(parents=True)
-        (crate / "src" / "lib.rs").write_text(
-            "/*\n * obs — run records.\n */\n", encoding="utf-8"
-        )
-        (crate / "README.md").write_text(
-            "# obs\n\nThe crate.\n\n<!-- inventory:rust:start -->\n"
-            "<!-- inventory:rust:end -->\n",
-            encoding="utf-8",
-        )
-        (tree / "rust-harness" / "README.md").write_text(
-            "# rust-harness\n\nThe workspace.\n\n<!-- inventory:dirs:start -->\n"
-            "<!-- inventory:dirs:end -->\n",
-            encoding="utf-8",
-        )
         # The documentation tree: a hub with a page and a subdirectory of pages.
         topic = tree / "docs" / "topic"
         (topic / "sub").mkdir(parents=True)
@@ -808,34 +672,42 @@ class TestGate:
         assert result.returncode == 0, result.stderr
 
     def test_the_gate_fails_on_a_stale_table(self, hubs):
-        (hubs / "tests" / "training" / "test_head_loss.py").unlink()
+        (hubs / "tests" / "inference" / "test_bench.py").unlink()
         result = run(GATE, "--root", str(hubs))
         assert result.returncode == 1
         assert "is stale" in result.stderr
 
-    def test_a_new_package_without_a_readme_fails_the_hub_table(self, hubs):
-        (hubs / "training" / "fresh").mkdir()
-        (hubs / "training" / "fresh" / "__init__.py").write_text("", encoding="utf-8")
+    def test_a_new_test_directory_without_a_readme_fails_the_hub_table(self, hubs):
+        (hubs / "tests" / "fresh").mkdir()
+        (hubs / "tests" / "fresh" / "__init__.py").write_text("", encoding="utf-8")
         result = run(GATE, "--root", str(hubs))
         assert result.returncode == 1
-        assert "training/fresh/ has no README.md" in result.stderr
+        assert "tests/fresh/ has no README.md" in result.stderr
 
-    def test_a_package_readme_without_a_table_fails_the_rule(self, hubs):
-        (hubs / "training" / "sub" / "README.md").write_text(
-            "# sub\n\nProse only.\n", encoding="utf-8"
+    def test_a_test_directory_readme_without_a_table_fails_the_rule(self, hubs):
+        (hubs / "tests" / "inference" / "README.md").write_text(
+            "# inference\n\nProse only.\n", encoding="utf-8"
         )
         assert run(SCRIPT, "--root", str(hubs)).returncode == 0
         result = run(GATE, "--root", str(hubs))
         assert result.returncode == 1
-        assert "training/sub/README.md has no inventory table" in result.stderr
+        assert "tests/inference/README.md has no inventory table" in result.stderr
 
     def test_a_directory_with_only_a_readme_needs_no_table(self, hubs):
-        (hubs / "interp" / "notebooks").mkdir()
-        (hubs / "interp" / "notebooks" / ".gitkeep").write_text("", encoding="utf-8")
-        (hubs / "interp" / "notebooks" / "README.md").write_text(
+        (hubs / "scripts" / "notebooks").mkdir()
+        (hubs / "scripts" / "notebooks" / ".gitkeep").write_text("", encoding="utf-8")
+        (hubs / "scripts" / "notebooks" / "README.md").write_text(
             "# notebooks\n\nNothing yet.\n", encoding="utf-8"
         )
         assert run(SCRIPT, "--root", str(hubs)).returncode == 0
+        result = run(GATE, "--root", str(hubs))
+        assert result.returncode == 0, result.stderr
+
+    def test_a_deleted_directory_left_holding_caches_needs_no_readme(self, hubs):
+        """A checkout keeps a deleted test directory's `__pycache__`, untracked."""
+        gone = hubs / "tests" / "gone" / "sub" / "__pycache__"
+        gone.mkdir(parents=True)
+        (gone / "test_x.cpython-312.pyc").write_bytes(b"")
         result = run(GATE, "--root", str(hubs))
         assert result.returncode == 0, result.stderr
 

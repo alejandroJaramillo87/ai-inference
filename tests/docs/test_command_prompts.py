@@ -125,7 +125,7 @@ class TestMain:
         assert mod.is_exempt(Path(rel))
 
     def test_a_living_document_is_not_exempt(self, mod):
-        assert not mod.is_exempt(Path("docs/verification/rust-harness/rust-harness.md"))
+        assert not mod.is_exempt(Path("docs/verification/hardware/hardware-stress.md"))
 
 
 def test_the_repository_has_no_prompted_command_blocks(mod, monkeypatch, capsys):

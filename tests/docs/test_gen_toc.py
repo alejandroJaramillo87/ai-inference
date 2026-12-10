@@ -153,12 +153,12 @@ class TestSlug:
             ("Design", "design"),
             ("Network split: one door to the hub", "network-split-one-door-to-the-hub"),
             (
-                "I.run-browser Run browser surface (`python -m interp runs`)",
-                "irun-browser-run-browser-surface-python--m-interp-runs",
+                "HS.huge-pages Huge pages under load (`python -m pytest -m hw_full`)",
+                "hshuge-pages-huge-pages-under-load-python--m-pytest--m-hw_full",
             ),
             ("How `proportional` implements it", "how-proportional-implements-it"),
-            ("E2B, E4B, and 12B", "e2b-e4b-and-12b"),
-            ("`--method sae_row`", "--method-sae_row"),
+            ("CPU, GPU, and SSD", "cpu-gpu-and-ssd"),
+            ("`--n-gpu-layers n_gpu_layers`", "--n-gpu-layers-n_gpu_layers"),
         ],
     )
     def test_matches_the_github_anchor(self, mod, heading, anchor):
@@ -250,14 +250,14 @@ class TestExemptions:
 
     @pytest.mark.parametrize(
         "rel",
-        ["README.md", "docs/README.md", ".claude/skills/x/SKILL.md", "site/docs/a.md"],
+        ["README.md", "docs/README.md", ".claude/skills/x/SKILL.md", ".opencode/a.md"],
     )
     def test_a_router_or_tool_definition_is_living_but_not_ruled(self, mod, rel):
         assert not mod.is_frozen(Path(rel))
         assert not mod.is_ruled(Path(rel))
 
     def test_an_ordinary_page_is_ruled(self, mod):
-        assert mod.is_ruled(Path("docs/models/gemma-4.md"))
+        assert mod.is_ruled(Path("docs/inference/engines/vllm.md"))
 
 
 class TestGenerator:
@@ -390,7 +390,7 @@ class TestGate:
             "docs/archive/long.md",
             "docs/README.md",
             ".claude/skills/long/SKILL.md",
-            "site/docs/long.md",
+            ".opencode/agents/long.md",
         ],
     )
     def test_an_exempt_document_over_the_threshold_is_not_asked(self, tree, rel):

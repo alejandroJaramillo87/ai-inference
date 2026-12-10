@@ -1,25 +1,19 @@
 #!/usr/bin/env python3
 """Fail the quality gate when one package carries two different pins.
 
-`pyproject.toml` names the same package in more than one place on purpose. The
-`sandbox` group re-pins numpy, omegaconf, pyyaml, xxhash, tokenizers,
-scikit-learn, hydra-core, fastapi, httpx, uvicorn, requests, gguf and
-safetensors so a torch-free environment can still collect the suite; the
-`interp` group repeats the training group's xxhash and the sandbox group's
-omegaconf, and says so in a comment. The overlap is deliberate -- uv permits it,
-and each group has to stand alone because the images sync one group each.
+`pyproject.toml` may name the same package in more than one place, and on
+purpose: a dependency group that an image or a torch-free sandbox syncs on its
+own has to stand alone, so it re-pins what it needs even where
+`[project.dependencies]` pins the same package. uv permits the overlap.
 
 What the overlap does not come with is anything holding the copies together.
 `uv.lock` is no help: it guarantees one resolution is internally consistent, not
-that two literal `==` strings in the source agree. Bump scikit-learn in
-`[project.dependencies]` and the sandbox group keeps the old pin silently, and
-the divergence surfaces later as a sandbox that resolves differently from the
-workstation -- a difference in the environment that runs the tests, which is the
-one place a difference is hardest to reason about.
-
-The sandbox group's own comment already states the obligation ("Versions mirror
-the core/interp/training pins where the package is pinned there"). This turns
-that sentence into a gate.
+that two literal `==` strings in the source agree. Bump a package in
+`[project.dependencies]` and a group repeating it keeps the old pin silently,
+and the divergence surfaces later as a sandbox that resolves differently from
+the workstation -- a difference in the environment that runs the tests, which
+is the one place a difference is hardest to reason about. This turns "a
+repeated pin is the same pin" into a gate.
 
 Scope is every `==` pin in `[project.dependencies]`, every
 `[project.optional-dependencies]` extra, and every `[dependency-groups]` group.

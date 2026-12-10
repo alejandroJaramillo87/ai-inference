@@ -2,7 +2,7 @@
 
 # storage_check.sh
 # Comprehensive storage analysis for AI workstation with dual SSDs.
-# Tracks models, the training and interp tiers, Docker, caches, and problem areas
+# Tracks models, benchmark output, Docker, caches, and problem areas
 
 # Color definitions
 RED='\033[0;31m'
@@ -89,7 +89,7 @@ if [ -d "/mnt/ai-data" ]; then
 
     # Models directory
     echo "Models:"
-    for model_type in hf gguf trained checkpoints; do
+    for model_type in hf gguf checkpoints; do
         MODEL_PATH="/mnt/ai-data/models/$model_type"
         if [ -d "$MODEL_PATH" ]; then
             SIZE=$(du -sh "$MODEL_PATH" 2>/dev/null | awk '{print $1}')
@@ -98,48 +98,22 @@ if [ -d "/mnt/ai-data" ]; then
         fi
     done
 
-    # The tiers that carry current work. training/ is identity-mounted rw by
-    # docker-compose.training.yaml (and again by the interp compose); interp/ is
-    # created by `make interp-dirs`.
+    # Benchmark output; no service reads it back. nsys/ is bound rw into
+    # llama-gpu and vllm-gpu for Nsight reports.
     echo
-    echo "Training tier:"
-    for sub in datasets shards tokenizers runs verify eval staging; do
-        SUB_PATH="/mnt/ai-data/training/$sub"
-        if [ -d "$SUB_PATH" ]; then
-            SIZE=$(du -sh "$SUB_PATH" 2>/dev/null | awk '{print $1}')
-            echo "  $sub: $SIZE"
-        fi
-    done
-    if [ -f "/mnt/ai-data/training/.train.lock" ]; then
-        print_info "  Run lock present (a training run may be active)"
-    fi
-
-    echo
-    echo "Interpretability tier:"
-    for sub in activations saes probes monitor vectors organisms hf-cache logs; do
-        SUB_PATH="/mnt/ai-data/interp/$sub"
+    echo "Benchmarks:"
+    for sub in gpu perplexity nsys; do
+        SUB_PATH="/mnt/ai-data/benchmarks/$sub"
         if [ -d "$SUB_PATH" ]; then
             SIZE=$(du -sh "$SUB_PATH" 2>/dev/null | awk '{print $1}')
             echo "  $sub: $SIZE"
         fi
     done
 
-    # Structured obs records (OBS_LOG_DIR). Identity-mounted into the training,
-    # export, and interp containers so host and container agree on the path.
+    # No service mounts these caches; the host tooling reads them through the
+    # ~/.cache symlinks setup_data_ssd.sh creates.
     echo
-    echo "Observability logs:"
-    for sub in training interp inference crash_dumps; do
-        SUB_PATH="/mnt/ai-data/logs/$sub"
-        if [ -d "$SUB_PATH" ]; then
-            SIZE=$(du -sh "$SUB_PATH" 2>/dev/null | awk '{print $1}')
-            echo "  $sub: $SIZE"
-        fi
-    done
-
-    echo
-    # huggingface is bound rw into the prepare service as HF_HOME; the rest are
-    # host-side only.
-    echo "Caches (huggingface shared with the prepare service; rest host-side only):"
+    echo "Caches (host-side only):"
     for cache_type in huggingface torch pip uv; do
         CACHE_PATH="/mnt/ai-data/cache/$cache_type"
         if [ -d "$CACHE_PATH" ]; then

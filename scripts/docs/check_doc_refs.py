@@ -42,9 +42,6 @@ PRUNE_DIRS = {
     # pytest's tmp_path base when the default temp dir is noexec (the agent
     # sandbox; see tests/conftest.py). Holds generated fixtures, not documents.
     ".pytest-tmp",
-    # Docusaurus's cache under site/, gitignored and rebuilt by every site build;
-    # it carries a JSON copy of each page, including pages since deleted.
-    ".docusaurus",
 }
 
 # Exempt by path component. Investigation and verification write-ups are dated
@@ -61,12 +58,9 @@ EXEMPT_SUFFIXES = ("_investigation.md",)
 # was exempt here until 2026-08-08, justified by the deliberately stale pre-fix
 # paths in the ledger. Measured, that justification did not hold: the frozen
 # ledger-archive.md contributes no dead paths at all, because its staleness lives
-# in :NNN line suffixes that LINE_SUFFIX strips before resolution, and the one
-# genuinely stale document (the Gemma 4 conformance record) is already exempt
-# twice over through EXEMPT_PARTS and EXEMPT_SUFFIXES. The exemption bought
-# nothing and cost coverage of the runbook, which is the most path-dense
-# documentation in the tree and the documentation a human trusts most. Removing
-# it surfaced four references, all recorded in KNOWN_ABSENT below.
+# in :NNN line suffixes that LINE_SUFFIX strips before resolution. The exemption
+# bought nothing and cost coverage of the runbooks, the most path-dense
+# documentation in the tree and the documentation a human trusts most.
 #
 # Non-empty again as of 2026-08-14, for agent memory rather than for the
 # runbook. A triage agent's project note records what it concluded on a given
@@ -81,9 +75,6 @@ EXEMPT_PREFIXES: tuple[str, ...] = (".claude/agent-memory/",)
 
 # Exempt by name, each for a stated reason.
 EXEMPT_FILES = {
-    # The published Gemma 4 architecture reference, citing the same upstream
-    # transformers and llama.cpp sources for the same reason.
-    "docs/models/gemma-4.md",
     # Describes the layout of the /mnt/ai-data volume, whose directories are
     # named relative to that mount rather than to the repository.
     "docs/os/storage-configuration.md",
@@ -118,25 +109,8 @@ METACHARS = set("*<>${}|()[]!?")
 # asserting that a path does *not* exist, a deliberate example of something that
 # must never be added, and an artifact created at run time rather than committed.
 # A path that is merely planned does not qualify unless the document is a roadmap
-# declaring it as scope. A fourth kind was added when the Tier 3 stubs were
-# deleted: a dated campaign ledger naming a file that has since been removed,
-# where correcting the name would falsify the record of what was scoped on the
-# day. That is the same argument check_retired_names.py records for exempting
-# the same document, and it is entered here per reference rather than per
-# document so the ledger's remaining paths stay checked.
+# declaring it as scope.
 KNOWN_ABSENT = {
-    # Asserts the absence: "The workspace carries no ... .cargo/config.toml".
-    (".styles/RUST_STYLE.md", ".cargo/config.toml"),
-    # A crate-relative convention ("binaries live in src/bin/"), not a claim
-    # about one location; every crate in the workspace has its own.
-    (".styles/RUST_STYLE.md", "src/bin/"),
-    # Roadmap scope line: the deliverable *is* writing this document. OBS-14's
-    # entry was deleted when docs/observability/README.md was written; OBS-13
-    # keeps its exemption until debugging-runs.md exists.
-    (
-        "docs/observability/design-and-roadmap.md",
-        "docs/observability/debugging-runs.md",
-    ),
     # A hypothetical malicious plugin, used to describe what the sandbox blocks.
     ("docs/sandbox/agent-sandbox.md", ".opencode/plugin/evil.ts"),
     ("docs/agents/tooling-parity.md", ".opencode/plugin/evil.ts"),
@@ -147,17 +121,6 @@ KNOWN_ABSENT = {
     # absence from a fresh clone is the property being documented.
     ("docs/agents/roles.md", ".claude/settings.local.json"),
     ("docs/agents/tooling-parity.md", ".agent-state/usage.jsonl"),
-    # Evaluation output directory, created by the run that writes into it.
-    (".claude/skills/training-runs/SKILL.md", "logs/eval/"),
-    # Generated on the workstation from the reference tokenizer; the sandbox
-    # cannot reach it, which is why the test it feeds is #[ignore]d.
-    ("docs/rust-harness/runtime-design.md", "fixtures/template_goldens.json"),
-    # Scoped by a dated QA campaign against the file as it stood; the Tier 3
-    # stubs were deleted in P9.7 and replaced by runtime/src/ladder.rs.
-    (
-        "docs/verification/rust-harness/rust-harness-qa.md",
-        "rust-harness/runtime/tests/eval_acceptance.rs",
-    ),
     # The postmortem command creates this log if it is absent.
     (".claude/commands/postmortem.md", "docs/research-log.md"),
     (".opencode/commands/postmortem.md", "docs/research-log.md"),
@@ -171,20 +134,6 @@ KNOWN_ABSENT = {
     # An illustrative link inside a fenced markdown example demonstrating link
     # syntax. The target is invented for the example and names nothing.
     (".styles/DOCUMENTATION_STYLE.md", "../optimizations/gpu/gpu-optimizations.md"),
-    # The four references surfaced by ending the docs/verification/ exemption.
-    # Installed-package paths inside the KB-59 row, naming the two site-packages
-    # files whose interaction produced the defect. They describe the container's
-    # environment, not this tree.
-    ("docs/verification/bugs/known-bugs.md", "torch/_native/registry.py"),
-    ("docs/verification/bugs/known-bugs.md", "triton/runtime/build.py"),
-    # The same unwritten OBS-13 deliverable already exempted for the roadmap
-    # above. The runbook step names it because the step is what would confirm it.
-    (
-        "docs/verification/observability/observability.md",
-        "docs/observability/debugging-runs.md",
-    ),
-    # Created on the host by the flight recorder at run time; nothing commits it.
-    ("docs/verification/rust-harness/rust-harness.md", "sessions/rust-harness/"),
 }
 
 BACKTICKED = re.compile(r"`([^`\n]+)`")
@@ -198,7 +147,7 @@ HAS_EXTENSION = re.compile(r"\.[A-Za-z0-9]{1,6}$")
 
 # Bases a relative reference may be written against. Documents inside a
 # subproject routinely cite paths relative to that subproject's root.
-EXTRA_BASES = ("rust-harness", "docs", "scripts", "docker/llama-cpu/hugepages")
+EXTRA_BASES = ("docs", "scripts", "docker/llama-cpu/hugepages")
 
 
 def is_exempt(rel_path: str) -> bool:
@@ -245,7 +194,7 @@ def looks_like_path(token: str) -> bool:
       which this script cannot resolve.
     - A single-segment directory (`mlruns/`, `step_X.tmp/`, `model/`) is
       usually created at run time and is not expected in the tree. Requiring
-      two segments keeps `docs/rust-harness/` while dropping those.
+      two segments keeps `docs/inference/` while dropping those.
     """
     if not token or " " in token or "://" in token or "/" not in token:
         return False
@@ -291,7 +240,8 @@ def resolves(token: str, doc: Path, root: Path) -> bool:
 
     Tried in order: repo root (the documented convention, with or without a
     leading slash), the citing document's own directory, then each subproject
-    root, because a document inside rust-harness/ cites runtime/src/... .
+    root, because a document inside docker/llama-cpu/hugepages/ cites src/...
+    against that directory.
     """
     rel = token.removeprefix("./").removeprefix("/")
     if (root / rel).exists() or (doc.parent / rel).exists():

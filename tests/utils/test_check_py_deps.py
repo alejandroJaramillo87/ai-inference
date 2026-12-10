@@ -8,18 +8,16 @@ host-dependent and slow (torch import), by design part of `make test`.
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
 
-SCRIPT = (
-    Path(__file__).resolve().parent.parent.parent
-    / "scripts"
-    / "utils"
-    / "check_py_deps_install.py"
-)
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+SCRIPT = REPO_ROOT / "scripts" / "utils" / "check_py_deps_install.py"
 
 
 @pytest.fixture(scope="module")
@@ -55,32 +53,30 @@ def test_pkg_version_known_and_unknown(mod):
     assert mod._pkg_version("no-such-dist-xyz") is None
 
 
-def test_pkg_version_dist_name_mapping(mod, monkeypatch):
-    # huggingface_hub imports underscored but is distributed hyphenated. The
-    # mapping is pure logic; the distribution need not be installed here.
-    assert mod.DIST_NAMES["huggingface_hub"] == "huggingface-hub"
-    asked = []
-
-    def fake_version(name):
-        asked.append(name)
-        return "1.23.0"
-
-    monkeypatch.setattr(mod, "version", fake_version)
-    assert mod._pkg_version("huggingface_hub") == "1.23.0"
-    assert asked == ["huggingface-hub"]
+def test_required_packages_are_the_core_dependencies(mod):
+    # The tool reports on the environment pyproject.toml declares, so its
+    # required set is that file's core dependencies less torch, which the GPU
+    # check covers. A dependency added or dropped there without this table
+    # following leaves the tool checking an environment that no longer exists.
+    with open(REPO_ROOT / "pyproject.toml", "rb") as f:
+        declared = tomllib.load(f)["project"]["dependencies"]
+    core = {re.split(r"[=<>!~\[; ]", spec, maxsplit=1)[0] for spec in declared}
+    required = {name for name, (_, req) in mod.KEY_PACKAGES.items() if req}
+    assert required == core - {"torch"}
 
 
 def test_installed_but_unimportable_is_not_misreported(mod, monkeypatch, capsys):
-    # A distribution whose import raises (bitsandbytes without torch) is
+    # A distribution whose import raises (torchvision against a broken torch) is
     # installed; reporting "not installed" directs the operator to install
     # a package that is present.
     monkeypatch.setattr(mod, "quiet_import", lambda name: (None, "boom traceback"))
-    monkeypatch.setattr(mod, "_pkg_version", lambda name: "0.46.1")
-    monkeypatch.setattr(mod, "KEY_PACKAGES", {"bitsandbytes": ("bitsandbytes", True)})
+    monkeypatch.setattr(mod, "_pkg_version", lambda name: "0.28.0")
+    monkeypatch.setattr(mod, "KEY_PACKAGES", {"torchvision": ("torchvision", True)})
     packages = mod.check_key_packages(mod.Printer(quiet=False))
     captured = capsys.readouterr().err
-    assert packages["bitsandbytes"]["installed"] is True
-    assert packages["bitsandbytes"]["version"] == "0.46.1"
+    assert packages["torchvision"]["installed"] is True
+    assert packages["torchvision"]["version"] == "0.28.0"
+    assert packages["torchvision"]["warning"] == "import failed"
     assert "failed to import" in captured
     assert "not installed" not in captured
 

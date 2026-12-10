@@ -38,8 +38,8 @@ class TestExtractRefs:
             ("```\n$ make quality\n```", ["quality"]),
             ("Run `make help` first.", ["help"]),
             # Only the first word: the rest is arguments.
-            ("```\n$ make train CONFIG=recipes/tiny.yaml\n```", ["train"]),
-            ("```\n$ make sae-eval SAE=a CAPTURE=b\n```", ["sae-eval"]),
+            ("```\n$ make agent-run AGENT=claude PROMPT=x\n```", ["agent-run"]),
+            ("```\n$ make worktree-clean NAME=a\n```", ["worktree-clean"]),
         ],
     )
     def test_reads_invocations_from_code(self, mod, text, expected):
@@ -52,12 +52,12 @@ class TestExtractRefs:
             ("Would a unified CLI make sense here?", "verb, not a command"),
             ("The flight recorder should make runs replayable.", "verb"),
             (
-                "Most `make interp-*` targets first run the build.",
+                "Most `make shell-*` targets open a container shell.",
                 "a family, not a name",
             ),
             ("The `make agent-*` targets are host-side.", "a family, not a name"),
             (
-                "Run `make -C rust-harness quality`.",
+                "Run `make -C docker/llama-cpu/hugepages test`.",
                 "a flag, deliberately not attributed",
             ),
         ],
@@ -89,7 +89,7 @@ class TestTargetExists:
         assert mod.target_exists(name, {"worktree-%"})
 
     def test_a_pattern_rule_does_not_cover_an_unrelated_name(self, mod):
-        assert not mod.target_exists("train", {"worktree-%"})
+        assert not mod.target_exists("status", {"worktree-%"})
 
 
 class TestCollectTargets:
@@ -101,10 +101,9 @@ class TestCollectTargets:
             ("quality", "make/quality.mk"),
             ("help", "make/help.mk"),
             ("worktree-%", "make/agents.mk, a pattern rule"),
-            ("flame", "rust-harness/Makefile, which carries no ## comments"),
             (
                 "test-quiet",
-                "docker/llama-cpu/hugepages/Makefile, a third Makefile in the tree",
+                "docker/llama-cpu/hugepages/Makefile, which carries no ## comments",
             ),
         ],
     )

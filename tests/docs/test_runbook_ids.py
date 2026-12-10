@@ -132,7 +132,7 @@ class TestParsing:
 
     def test_retired_line_reads_the_leading_id_of_each_item_and_wraps(self, mod):
         text = (
-            "Retired: I.2 (2026-09-18, Neuronpedia harness removed); I.6b (merged\n"
+            "Retired: I.2 (2026-09-18, the service it probed was removed); I.6b (merged\n"
             "into I.served-request-log).\n\n## I.served-request-log Log\n"
         )
         assert mod.retired_ids(text) == ["I.2", "I.6b"]

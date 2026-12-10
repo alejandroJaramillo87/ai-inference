@@ -48,7 +48,7 @@ class TestPatternFor:
         ("text", "why"),
         [
             ("docker-compose.inference.yaml", "the replacement must never match"),
-            ("docker-compose.training.yaml", "a sibling compose file"),
+            ("docker-compose.agents.yaml", "a sibling compose file"),
             ("docker-compose*.yml", "a glob naming the whole family"),
             ("my-docker-compose.yaml", "a longer name ending in the retired one"),
             ("docker-compose.yaml-old", "a longer name starting with it"),
@@ -63,27 +63,6 @@ class TestPatternFor:
     def test_does_not_match_a_lookalike(self, mod, text, why):
         assert not mod.pattern_for("docker-compose.yaml").search(text), why
 
-    @pytest.mark.parametrize(
-        ("old", "text", "hit"),
-        [
-            ("FT.1", "closes when FT.1 prints the report", True),
-            ("FT.1", "FT.1's first attempt", True),
-            ("FT.1", "depends on FT.14 for the rate", False),
-            ("FT.1", "FT.10 and FT.11 follow", False),
-            ("I.9", "the capture I.9 runs", True),
-            ("I.9", "I.9b sits beside it", False),
-            ("I.9", "I.9c and I.9d scale it up", False),
-        ],
-    )
-    def test_a_slugged_entry_id_is_bounded_by_its_digits(self, mod, old, text, hit):
-        """The entry-id rows: `FT.1` must not fire on `FT.14`, nor `I.9` on `I.9b`.
-
-        The same trailing guard that keeps `docker-compose.yaml` off
-        `docker-compose.yaml-old` does it, since a digit and a letter are both
-        word characters; this pins that the rows added on 2026-09-19 rely on it.
-        """
-        assert bool(mod.pattern_for(old).search(text)) is hit, text
-
 
 class TestRetiredTable:
     def test_every_replacement_is_clean_under_its_own_pattern(self, mod):
@@ -97,19 +76,34 @@ class TestRetiredTable:
         for old, (replacement, reason) in mod.RETIRED.items():
             assert replacement and reason.strip(), f"{old} has no stated reason"
 
-    def test_every_slugged_entry_id_maps_to_a_slug(self, mod):
-        """The rows for the 2026-09-19 id rename point at slug-shaped ids only."""
-        import re
-
-        slug = re.compile(r"^[A-Z]+\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
-        for old, new in mod.SLUGGED_ENTRY_IDS.items():
-            assert slug.match(new), (old, new)
-            assert mod.RETIRED[old][0] == new
-
     def test_no_retired_name_is_also_a_replacement(self, mod):
         """Retiring A to B and B to C would make the gate unsatisfiable."""
         replacements = {r for r, _ in mod.RETIRED.values()}
         assert not (replacements & set(mod.RETIRED))
+
+    @pytest.mark.parametrize(
+        ("text", "hit"),
+        [
+            ("cd rust-harness/ && cargo test", True),
+            ("docker compose -f docker-compose.training.yaml up", True),
+            ("run `python -m training step` on the host", True),
+            ("include make/interp.mk", True),
+            ("python -m training_tools", False),
+            ("docs/inference/engines/llama-cpp.md", False),
+        ],
+    )
+    def test_the_trim_rows_fire_on_a_deleted_tier(self, mod, text, hit):
+        """The inference-only trim's rows: a deleted tier's path or CLI is a hit.
+
+        Every row shares the one replacement naming the pre-trim commit, so the
+        failure tells the reader where the deleted file can still be read.
+        """
+        found = mod.find_retired(
+            text, {old: mod.pattern_for(old) for old in mod.RETIRED}
+        )
+        assert bool(found) is hit, (text, found)
+        for _lineno, old in found:
+            assert mod.RETIRED[old][0] == mod.TRIM_REPLACEMENT
 
 
 class TestFindRetired:
@@ -145,8 +139,9 @@ class TestIsExempt:
     @pytest.mark.parametrize(
         "rel",
         [
-            "docs/training/investigations/d7_train_serve_investigation.md",
-            "docs/training/investigations/unified_cli_investigation.md",
+            "docs/inference/investigations/kv_cache_investigation.md",
+            "docs/os/cuda_upgrade_investigation.md",
+            "docs/verification/archive/ledger-archive.md",
             "scripts/docs/check_retired_names.py",
         ],
     )
@@ -158,11 +153,11 @@ class TestIsExempt:
         [
             "README.md",
             "make/ops.mk",
-            "common/serving.py",
+            "common/output.py",
             # Exempt until 2026-08-08. The runbooks are executed, so a retired
             # name in one is a command that fails in the operator's hands.
-            "docs/verification/interp.md",
-            "docs/verification/known-bugs.md",
+            "docs/verification/hardware/hardware-stress.md",
+            "docs/verification/bugs/known-bugs.md",
         ],
     )
     def test_living_files_are_in_scope(self, mod, rel):

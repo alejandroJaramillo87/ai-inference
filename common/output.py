@@ -1,4 +1,4 @@
-"""Styled CLI output per .styles/PYTHON_OUTPUT_STYLE.md, shared by all package CLIs.
+"""Styled CLI output per .styles/PYTHON_OUTPUT_STYLE.md, shared by the repository's Python scripts.
 
 Every status call renders one human line on standard error. Standard output
 stays reserved for --json payloads.

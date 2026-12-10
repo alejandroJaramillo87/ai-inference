@@ -189,31 +189,12 @@ echo
 echo "=== Creating directory structure ==="
 
 # The tree the current stack actually uses. models/ is bound read-only into
-# every inference and training service; models/trained is the narrow writable
-# window for exported GGUFs. training/ and interp/ are identity-mounted rw by
-# docker-compose.training.yaml and docker-compose.interp.yaml respectively.
+# every inference service, and benchmarks/nsys rw into llama-gpu and vllm-gpu;
+# the other benchmark directories and the caches are host-side only.
 DIRS=(
     "models/hf"
     "models/gguf"
-    "models/trained"
     "models/checkpoints"
-    "training/datasets"
-    "training/shards"
-    "training/tokenizers"
-    "training/runs"
-    "training/verify"
-    "interp/activations"
-    "interp/saes"
-    "interp/probes"
-    "interp/monitor"
-    "interp/vectors"
-    "interp/organisms"
-    "interp/hf-cache"
-    "interp/logs"
-    "logs/training"
-    "logs/interp"
-    "logs/inference"
-    "logs/crash_dumps"
     "benchmarks/gpu"
     "benchmarks/perplexity"
     "benchmarks/nsys"

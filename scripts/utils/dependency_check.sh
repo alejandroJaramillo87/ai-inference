@@ -340,26 +340,20 @@ except ImportError:
         echo "uv: Not installed"
     fi
 
-    # Check key AI packages
+    # Check key Python packages
     # Single interpreter start (imports all packages) instead of one `uv run`
     # per package, which spawns a fresh interpreter each time. Python emits a
     # "status<TAB>name" line per package; the shell colorizes via print helpers.
     echo
-    echo "Key AI Packages:"
+    echo "Key Python Packages:"
     PKG_STATUS=$(uv run --project "$PROJECT_ROOT" --no-sync python - <<'PYEOF' 2>/dev/null
 import importlib
-# Map display name -> import name (differ for hyphenated distributions)
-packages = {
-    "transformers": "transformers",
-    "accelerate": "accelerate",
-    "datasets": "datasets",
-    "huggingface-hub": "huggingface_hub",
-    "bitsandbytes": "bitsandbytes",
-    "deepspeed": "deepspeed",
-}
-for name, module in packages.items():
+# The core dependencies in pyproject.toml other than torch, which the PyTorch
+# check above covers. Each import name is also its distribution name.
+packages = ["torchvision", "datasets", "matplotlib", "numpy", "requests", "tqdm"]
+for name in packages:
     try:
-        importlib.import_module(module)
+        importlib.import_module(name)
         print(f"OK\t{name}")
     except Exception:
         print(f"MISSING\t{name}")

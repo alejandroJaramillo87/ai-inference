@@ -1,10 +1,10 @@
 # scripts/docs
 
 The documentation gates and generators: the scripts that fail `make quality` when a
-document and the tree disagree, and the ones that render committed artifacts (reference
-pages, README inventory tables) from the tree so the gates have something exact to hold
-them to. Fourteen run in the gate on every push; four are generators run by hand or by
-`make site-gen`.
+document and the tree disagree, and the ones that render committed artifacts (README
+inventory tables, tables of contents) from the tree so the gates have something exact to
+hold them to. Every `check_*.py` runs in the gate on every push; the `gen_*.py`
+generators are run by hand.
 
 The strategy these scripts enforce is written down once, in
 [../../docs/testing/doc-gates.md](../../docs/testing/doc-gates.md). This README is the
@@ -18,14 +18,15 @@ reference for the scripts themselves.
   duplicate a small regex rather than import each other; the one exception is
   `check_inventory.py`, which loads `gen_inventory.py` by path.
 - **Output through `common/output.py`'s `Printer`.** One `[INFO]` census line, then
-  `[OK]` or `[ERROR]` with two-space-indented findings as `path:line: detail`, ending in
+  `[OK]`, `[SKIP]` or `[ERROR]` with two-space-indented findings as `path:line: detail`, ending in
   `Solution:` and, where one exists, `Command:`. Status goes to stderr; `NO_COLOR` is
   honoured.
 - **Exit 0 clean, 1 on findings.** Nothing else.
 - **The empty-set guard.** A gate that enumerated zero inputs fails, because a gate that
   silently checked nothing is indistinguishable from one that passed. Gates resolving
   against a table guard an empty table too, which would fail every reference rather than
-  none.
+  none. Inputs that exist but hold nothing to judge yet, such as a runbook whose entries
+  are all PENDING, are reported with a `[SKIP]` line rather than passed in silence.
 - **Frozen records are exempt by path.** Anything under `investigations/`, `archive/` or
   `vendor/`, and any file ending `_investigation.md`, is never scanned; the documentation
   style guide makes that the definition of a frozen record. `docs/verification/` is not
@@ -35,24 +36,20 @@ reference for the scripts themselves.
 
 ## Generators and their checkers
 
-Four pairs share one pattern: the artifact is committed so its reader needs no toolchain,
-and the checker is the reminder that it drifted.
+Each generator pairs with a checker in one pattern: the artifact is committed so its
+reader needs no toolchain, and the checker is the reminder that it drifted.
 
 | Generator | Checker | Artifact |
 |-----------|---------|----------|
-| `gen_site_reference.py` (needs cargo) | `check_site_reference.py` (regex over the Rust `Flag` literals) | `site/docs/rust-harness/reference/*.md` |
-| `gen_site_interp_reference.py` (imports the interp parser) | `check_site_interp_reference.py` (regex over the argparse literals) | `site/docs/interp/reference/*.md` |
 | `gen_inventory.py` | `check_inventory.py` (runs the generator's `--check`) | every README table between `<!-- inventory:<kind>:start -->` and its end marker |
 | `gen_toc.py` | `check_toc.py` (runs the generator's `--check`, and holds the threshold) | every table of contents between `<!-- toc:start -->` and `<!-- toc:end -->` |
 
-`make site-gen` runs the two site generators and `make site-check` diffs the result on the
-workstation. The inventory and table-of-contents generators are run by hand on the file
-that changed:
+Both generators are run by hand on the file that changed:
 
 ```bash
-python scripts/docs/gen_inventory.py training/README.md
+python scripts/docs/gen_inventory.py scripts/utils/README.md
 python scripts/docs/gen_inventory.py            # every README carrying a marker
-python scripts/docs/gen_toc.py docs/models/gemma-4.md   # adds the markers when absent
+python scripts/docs/gen_toc.py docs/inference/engines/vllm.md   # adds the markers when absent
 python scripts/docs/gen_toc.py                  # every document carrying a marker
 ```
 
@@ -68,16 +65,13 @@ the change that touches each:
 | document a `make` target that is absent on purpose | `KNOWN_ABSENT` in `check_make_targets.py`, the same shape |
 | add a Makefile | `MAKEFILES` or `MAKEFILE_GLOBS` in `check_make_targets.py` |
 | add a known-bugs ledger | `LEDGERS` in `check_kb_refs.py` |
-| add a directory under `tests/`, `training/`, `common/`, `scripts/`, `interp/`, `rust-harness/` or `docker/` | a README with an inventory marker pair; the hub rule in `check_inventory.py` names it until one exists |
+| add a directory under `tests/`, `scripts/` or `docker/` | a README with an inventory marker pair; the hub rule in `check_inventory.py` names it until one exists |
 | add a directory whose children must all be documented | `HUB_ROOTS` in `check_inventory.py` |
 | add a directory or a page under `docs/` | nothing here: the README carries `dirs` when the directory has subdirectories and `pages` when it has pages, and the docs rule in `check_inventory.py` names what is missing |
-| add a Rust source or test file under `rust-harness/` | nothing here: open it with the `/* name — sentence */` banner `.styles/RUST_STYLE.md` requires; the crate's `rust` or `rust_tests` table reads the sentence and counts the test attributes |
 | add a script | nothing here: give it a docstring or a leading header comment; the directory's `scripts` table reads the first sentence |
 | add a Dockerfile or an entrypoint under `docker/` | nothing here: open it with a `#` header comment stating its purpose; the directory's `build` table reads the first sentence |
-| add a contract under `schemas/` | nothing here: its `description`, `writers` and `readers` render the `contracts` row |
 | add an agent, command or skill under `.claude/` | nothing here: its frontmatter `description` renders the roster row in `docs/agents/README.md`; `ROSTER_SOURCES` in `gen_inventory.py` names the three places |
 | add a make fragment or a target | nothing here: the `##@` section line and the `##` help comment render the `fragments` row in `make/README.md`, the same two comments `make help` reads |
-| add a rust-harness binary or an interp verb | nothing here: both are discovered; run `make site-gen` (and, for a binary, add its page to `site/sidebars.js`) |
 | add a file that legitimately quotes retired names or KB ids | `EXEMPT_FILES` in the gate it trips, with a comment; prefer changing the fixture |
 
 ## Scripts

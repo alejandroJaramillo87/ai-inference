@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Fail the quality gate when a KB identifier does not resolve to a ledger row.
 
-The known-bugs ledger is cited from far outside itself: thirty-one KB ids sit in
-permanent source comments explaining why a workaround is there, and
-tests/interp/test_harvest.py asserts on one of them as a literal string. That
-makes a KB id a cross-reference between code and documentation with nothing
-holding the two ends together, and the reference breaks in the direction that is
-hardest to notice -- the code keeps compiling, the comment keeps reading
-sensibly, and only the id has stopped meaning anything.
+The known-bugs ledger is cited from far outside itself: KB ids sit in permanent
+source comments explaining why a workaround is there, and a test can assert on
+one as a literal string. That makes a KB id a cross-reference between code and
+documentation with nothing holding the two ends together, and the reference
+breaks in the direction that is hardest to notice -- the code keeps compiling,
+the comment keeps reading sensibly, and only the id has stopped meaning
+anything.
 
 This check was written by hand during the 2026-08-08 ledger reset and earned its
 place immediately: it caught a row deleted as an unverified claim when the
@@ -43,9 +43,6 @@ PRUNE_DIRS = {
     "__pycache__",
     ".ruff_cache",
     ".pytest-tmp",
-    # Docusaurus's cache under site/, gitignored and rebuilt by every site build;
-    # it carries a JSON copy of each page, including pages since deleted.
-    ".docusaurus",
 }
 
 # The two documents that may define an id: the live ledger and the frozen archive
@@ -57,7 +54,7 @@ LEDGERS = (
 
 # Files scanned for citations. Wider than the doc gates because the point of the
 # check is that code cites these ids too.
-SCAN_SUFFIXES = (".md", ".py", ".sh", ".yaml", ".yml", ".toml", ".mk", ".rs")
+SCAN_SUFFIXES = (".md", ".py", ".sh", ".yaml", ".yml", ".toml", ".mk")
 
 # A ledger row defines its id in the first table column.
 DEFINITION = re.compile(r"^\|\s*(KB-\d+)\s*\|")
