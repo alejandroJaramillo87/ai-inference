@@ -1,11 +1,12 @@
 """Tests for common/output.py Printer — the shared style contract.
 
-Printer backs every package CLI's status output (.styles/PYTHON_OUTPUT_STYLE.md),
-so the contract under test is the wire format: plain "[TAG] message" lines on
-standard error with a literal-space indent, the status vocabulary, quiet-mode
-suppression, and the TTY/NO_COLOR gating of ANSI color. The module is loaded by
-absolute path (as in test_check_py_deps.py) so the test does not depend on how
-the runner sets sys.path.
+Printer backs the status output of the repository's Python scripts
+(.styles/PYTHON_OUTPUT_STYLE.md), so the contract under test is the wire
+format: plain "[TAG] message" lines on standard error with a literal-space
+indent, the status vocabulary, quiet-mode suppression, and the TTY/NO_COLOR
+gating of ANSI color. The module is loaded by absolute path (as in
+test_check_py_deps.py) so the test does not depend on how the runner sets
+sys.path.
 """
 
 import contextlib

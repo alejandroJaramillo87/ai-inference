@@ -1,10 +1,10 @@
 # tests
 
-The whole-repository pytest suite: unit and branch tests for the three Python packages,
-the shell scripts under `scripts/` driven as subprocesses, the agent tooling and Make
-targets, the documentation gates, the model header transcripts, and a hardware tier that
-runs only on the workstation. `make test` runs everything but the hardware tier, in the
-sandbox and on the workstation alike.
+The whole-repository pytest suite: unit tests for the `common/` package, the shell scripts
+under `scripts/` driven as subprocesses, the agent tooling and Make targets, the
+documentation gates, static checks of the inference compose file and `vllm-gpu` image, and
+a hardware tier that runs only on the workstation. `make test` runs everything but the
+hardware tier, in the sandbox and on the workstation alike.
 
 ## Layout
 
@@ -27,67 +27,56 @@ One directory per subject. The table is generated from each directory's README, 
 
 <!-- inventory:dirs:end -->
 
-Four modules are helpers pytest never collects: `training/support.py` (the tiny tokenizer
-and synthetic corpus builders) and `training/obs_crash_driver.py`, `models/specbuild.py`
-(the declarative fixture specs) and `models/gguf_reference_reader.py` (an independent
-GGUF reader). `conftest.py` at this level puts the repository root on `sys.path`, moves
-`tmp_path` onto an executable filesystem when the default is `noexec`, prints the `[TIER]`
-line, and provides `repo_root`, `fixtures_dir`, `fake_bin` and `run_script`.
+`conftest.py` at this level puts the repository root on `sys.path`, moves `tmp_path` onto
+an executable filesystem when the default is `noexec`, prints the `[TIER]` line, and
+provides `repo_root`, `fixtures_dir`, `fake_bin` and `run_script`.
 
 ## Tiers and markers
 
-The suite has two environment tiers and three hardware tiers.
+The suite has two environment tiers and two hardware tiers.
 
-**Environment tiers** are decided by whether torch imports. Modules whose subject is a
-real tensor call `pytest.importorskip` at import time, so on a torch-free environment they
-skip rather than fail collection; `tests/conftest.py` prints the determining fact beside
+**Environment tiers** are decided by whether torch imports. No test in the default
+selection needs torch, so both tiers run the same tests; torch decides only whether the
+hardware tier can reach the GPU. `tests/conftest.py` prints the determining fact beside
 the summary:
 
 ```
-[TIER] sandbox: torch absent, so torch-gated tests skipped rather than ran. This is a
-       partial run, not a pass.
-[TIER] full: torch present, the whole suite was in scope.
+[TIER] sandbox: torch absent, so the hardware tier cannot reach the GPU from this environment.
+        Hardware tier: make quality-full, on the workstation
+[TIER] full: torch present, so the hardware tier can run where the hardware exists.
 ```
 
-**Hardware tiers** are the three `hw_*` markers in `pyproject.toml`, carried only by
-`hardware/`: `hw_smoke` (under five minutes, no model downloads, the session-start gate),
-`hw_full` (near-capacity VRAM and real models, per verification phase), and `hw_e4b` (needs
-the real Gemma 4 E4B checkpoint on disk, a provisioning precondition carried beside a tier
-marker). Each hardware test also carries at least one resource marker: `gpu`, `cpu`, `ram`
-or `ssd`. `addopts` deselects all three tiers by default.
+**Hardware tiers** are the two `hw_*` markers in `pyproject.toml`, carried only by
+`hardware/`: `hw_smoke` (under five minutes, no model downloads, the session-start gate)
+and `hw_full` (near-capacity VRAM, per verification phase). Each hardware test also
+carries at least one resource marker (`gpu`, `cpu`, `ram` or `ssd`) and the `platform`
+subsystem marker. `addopts` deselects both tiers by default.
 
 ## Traps
 
-**A green suite is not automatically a passing suite.** Read the skip count and the
-`[TIER]` line. Provision with `make worktree-<name> TIER=full` when the training suite
-matters.
-
-**`pythonpath = ["tests/training"]` in `pyproject.toml` is load-bearing.**
-`tests/training/support.py` is imported bare by conftest and about a dozen modules, and
-because `tests/` and `tests/training/` both carry `__init__.py`, pytest's default import
-mode would put the repo root on `sys.path` and never `tests/training` itself. Collection
-fails outright without it.
+**A green `make test` proves nothing about the hardware.** Both hardware tiers are
+deselected by default, in either environment tier; only `make quality-full` or
+`make hardware-tests`, on the workstation, runs them.
 
 **A command-line `-m` replaces `addopts` rather than adding to it.** So `-m gpu` silently
-re-enables all three hardware tiers. Opt in deliberately with `-m hw_smoke`, `-m hw_full`
-or `-m hw_e4b`.
+re-enables both hardware tiers. Opt in deliberately with `-m hw_smoke` or `-m hw_full`.
 
 ## Entry points
 
 ```bash
 make quality-full           # the gate, the suite, and hw_smoke (workstation only)
 make quality-full HW=full   # ... and hw_full
-make quality-full HW=e4b HARNESS_E4B_MODEL=/mnt/ai-data/models/hf/gemma-4-E4B-it
 make test                   # the whole suite, in either environment
 pytest tests/common -v      # one directory
 pytest -m hw_smoke          # workstation only
 ```
 
-`make quality-full` is the only command that covers a hardware tier. It refuses to run in
-a sandbox, and refuses on a torch-free environment where the suite would skip its way to
-green. `make test` runs the same way in a contained agent sandbox as on the workstation:
-`make/quality.mk` branches on the `AI_SANDBOX` variable set by the sandbox image, dropping
-the `uv run --no-sync` prefix so pytest comes from `/opt/pyenv`, built from `uv.lock`.
+`make quality-full` and `make hardware-tests` are the only commands that cover a hardware
+tier. Both refuse to run in a sandbox, and refuse on a torch-free environment where the
+hardware tier could not reach the GPU. `make test` runs the same way in a contained agent sandbox as on the
+workstation: `make/quality.mk` branches on the `AI_SANDBOX` variable set by the sandbox
+image, dropping the `uv run --no-sync` prefix so pytest comes from `/opt/pyenv`, built
+from `uv.lock`.
 
 ## Where the real docs live
 
@@ -96,6 +85,6 @@ the `uv run --no-sync` prefix so pytest comes from `/opt/pyenv`, built from `uv.
 - [../docs/testing/test-suite.md](../docs/testing/test-suite.md) — pytest as configured:
   markers, the `[TIER]` line, the coverage ratchet, and how these READMEs are generated
 - [../docs/testing/hardware-tiers.md](../docs/testing/hardware-tiers.md) — the workstation
-  tiers and the sandbox-half/workstation-half pairings
+  tiers and the `make quality-full` gate that runs them
 - [../pyproject.toml](../pyproject.toml) — `[tool.pytest.ini_options]`, the marker
   definitions, and the coverage floor

@@ -1,11 +1,11 @@
 """Marker invariants for the hardware suites (WI-3): every test in
 tests/hardware/ carries exactly one tier marker (hw_smoke or hw_full), at
 least one resource marker (gpu, cpu, ram, ssd) and exactly one subsystem
-marker (harness, training, interp, platform), and every hardware-gated
-marker declared in pyproject.toml is deselected by addopts. Runs in the
-default selection, so the sandbox suite guards the contract.
+marker (platform), and every hardware-gated marker declared in
+pyproject.toml is deselected by addopts. Runs in the default selection, so
+the sandbox suite guards the contract.
 
-The subsystem axis is what `make hardware-tests SUITE=training` selects on.
+The subsystem axis is what `make hardware-tests SUITE=platform` selects on.
 Exactly one, not at least one, because pytest unions the marks of a
 function, its class and its module: a module-level mark beside a
 function-level one would put the test in two suites and run it twice across
@@ -22,7 +22,7 @@ import pytest
 
 TIERS = {"hw_smoke", "hw_full"}
 RESOURCES = {"gpu", "cpu", "ram", "ssd"}
-SUBSYSTEMS = {"harness", "training", "interp", "platform"}
+SUBSYSTEMS = {"platform"}
 PYPROJECT = Path(__file__).parents[2] / "pyproject.toml"
 
 
@@ -93,7 +93,7 @@ def test_default_selection_collects_no_hardware_marked_test():
     marked = [
         item.nodeid
         for item in plugin.items
-        if {m.name for m in item.iter_markers()} & (TIERS | {"hw_e4b"})
+        if {m.name for m in item.iter_markers()} & TIERS
     ]
     assert not marked, f"hardware-marked tests collected by default: {marked}"
 

@@ -21,10 +21,6 @@ Each test runs `make -f <repo>/Makefile` inside a throwaway git repository under
 `tmp_path`, so worktrees are created and removed in temp siblings and the real repository
 is never touched. It covers argument forms (name, `NAME=`, `task/<name>` branch, worktree
 path, suffix target), exit codes on failure, and creation idempotence.
-`test_harness_clean.py` is the second: it copies `make/harness.mk` and the
-`rust-harness/Makefile` into a scratch tree, plants every run output the two clean
-targets claim to remove beside the files they must keep, and drives `make harness-clean`
-against it.
 
 `test_sandbox_seed.py` covers the `agent-sandbox` target's Claude Code config seeding
 (`~/.claude.json` and `~/.claude/settings.json`) with a stubbed `docker` on PATH that

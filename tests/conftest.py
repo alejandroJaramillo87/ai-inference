@@ -13,10 +13,10 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 FIXTURES_DIR = REPO_ROOT / "tests" / "agents"
 
 # The project is not installed as a package (tool.uv package = false), so
-# repo-root imports -- `common`, `tests.models` -- need the root on sys.path.
-# Done once here rather than per-directory: pytest imports this conftest before
-# any sibling one, so it is in place by the time a subdirectory conftest runs
-# its own module-level imports.
+# repo-root imports -- `common`, `tests.hardware.conftest` -- need the root on
+# sys.path. Done once here rather than per-directory: pytest imports this
+# conftest before any sibling one, so it is in place by the time a
+# subdirectory conftest runs its own module-level imports.
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
@@ -50,27 +50,29 @@ def _tmpdir_is_noexec() -> bool:
 def pytest_terminal_summary(terminalreporter, exitstatus, config):
     """State which environment the suite ran against, beside the pass count.
 
-    Torch-gated tests skip rather than fail on a torch-free environment, so a
-    partial run is green and reads as a pass. The skip count distinguishes them,
-    but only for a reader who already knows the expected counts -- so report the
-    determining fact directly, and report it here rather than in a header,
-    because the summary is the line people actually read.
+    No test in the default selection needs torch, so both environments run the
+    same tests. What torch decides is whether the hardware tier can run here at
+    all: its GPU tests take torch from a fixture, and `make quality-full`
+    refuses a torch-free environment. A green sandbox run proves the code and
+    not the hardware, so report the determining fact directly, and report it
+    here rather than in a header, because the summary is the line people
+    actually read.
     """
     # xdist workers each run this; only the controller has a terminal.
     if hasattr(config, "workerinput"):
         return
     if importlib.util.find_spec("torch") is None:  # not imported: costs seconds
         terminalreporter.write_line(
-            "[TIER] sandbox: torch absent, so torch-gated tests skipped rather "
-            "than ran. This is a partial run, not a pass.",
-            yellow=True,
+            "[TIER] sandbox: torch absent, so the hardware tier cannot reach "
+            "the GPU from this environment."
         )
         terminalreporter.write_line(
-            "        Full extent: make worktree-<name> TIER=full"
+            "        Hardware tier: make quality-full, on the workstation"
         )
     else:
         terminalreporter.write_line(
-            "[TIER] full: torch present, the whole suite was in scope."
+            "[TIER] full: torch present, so the hardware tier can run where "
+            "the hardware exists."
         )
 
 

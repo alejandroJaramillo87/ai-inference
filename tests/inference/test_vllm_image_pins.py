@@ -24,9 +24,8 @@ import pathlib
 import re
 
 import pytest
-from support import REPO_ROOT as _REPO_ROOT_STR
 
-REPO_ROOT = pathlib.Path(_REPO_ROOT_STR)
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DOCKERFILE = REPO_ROOT / "docker" / "vllm-gpu" / "Dockerfile.vllm-gpu"
 
 # The packages whose versions form the serving contract (KB-100).

@@ -25,8 +25,8 @@ reach the services directly.
 3. `mypy`
 4. `shellcheck`
 
-The gate does not touch the Rust workspace; run `make -C rust-harness quality`
-separately when the Rust sources change.
+`make quality-full` is the same gate with the pytest suite added, and it runs anywhere,
+including a contained agent sandbox.
 
 ## Agent roles
 

@@ -1,52 +1,48 @@
 # tests/hardware
 
-The workstation tier: tests that need the RTX 5090, the Ryzen 9950X, host RAM,
-`/mnt/ai-data`, a real checkpoint or the built rust-harness binary, and are therefore
-deselected by default and run only where those exist. Most are the workstation half of a
-verification runbook entry whose sandbox half lives in `tests/training/`, `tests/interp/`
-or the rust workspace; the entry id is the first word of each module's docstring.
+The workstation tier: tests that need the RTX 5090, the Ryzen 9950X, host RAM or
+`/mnt/ai-data`, and are therefore deselected by default and run only where those exist.
+The suites prove the platform the inference services run on: the GPU, the CPU's AVX-512
+flags, host RAM, the data volume, and the Python environment's agreement with `uv.lock`.
 
 ## Tiers, markers and the rule
 
 Every test carries exactly one tier marker, at least one resource marker and exactly one
-subsystem marker, and `test_markers.py` enforces all three, plus that every `hw_*` marker appears in `addopts` so a
-sandbox deselects rather than fails on collection.
+subsystem marker, and `test_markers.py` enforces all three, plus that every `hw_*` marker
+appears in `addopts` so a sandbox deselects rather than fails on collection.
 
 | Marker | Means |
 |--------|-------|
 | `hw_smoke` | under five minutes total, no model downloads, temporary-directory writes only; the before-every-session gate |
-| `hw_full` | may allocate near-capacity VRAM, RAM and disk and load real models; per verification phase and after an environment change |
-| `hw_e4b` | needs the real Gemma 4 E4B checkpoint on disk; a provisioning precondition carried beside a tier marker |
+| `hw_full` | may allocate near-capacity VRAM, RAM and disk; per verification phase and after an environment change |
 | `gpu`, `cpu`, `ram`, `ssd` | the resource exercised |
-| `harness`, `training`, `interp`, `platform` | the subsystem proved; `make hardware-tests SUITE=<subsystem>` selects on it, combined with a tier |
+| `platform` | the subsystem proved; `make hardware-tests SUITE=platform` selects on it, combined with a tier |
 
 **A test fails rather than skips when the hardware it exists to prove is absent.** The
-`cuda` fixture asserts `torch.cuda.is_available()`, and `require_binary()` asserts the
-release harness was built by `make harness-build`. The one exception is a real-model load,
-which skips cleanly when the weights are not on disk, because gated hub access is out of
-scope by decision. Modules import without torch so sandbox collection stays clean; the
-heavy imports live inside the tests.
+`cuda` fixture asserts `torch.cuda.is_available()`. The one opt-in is the huge-page pool
+check in `test_ram.py`, which runs only with `HW_HUGEPAGES=1` because the `llama-cpu`
+service also runs without the pool. Modules import without torch so sandbox collection
+stays clean; the heavy imports live inside the tests.
 
-`conftest.py` resolves the checkpoints: `HARNESS_E4B_MODEL` names the E4B directory for the
-`hw_e4b` tier, else `GEMMA4_CHECKPOINT_ROOT` (default `/mnt/ai-data/models/hf`) is the root
-both `e4b_checkpoint()` and `e2b_it_checkpoint()` read. `default_root_env()` strips
-`OBS_LOG_DIR` so the binary resolves its default observability root, which is a fact the
-record suites check.
+`conftest.py` provides the `torch` and `cuda` fixtures and `AI_DATA_ROOT`. Before handing
+over the device, `cuda` collects garbage, empties the cache, and warns with any bytes still
+allocated. pytest lists that warning under the test that inherited the bytes, which points
+at the test before it as the one holding a reference.
 
 ## Running
 
 ```bash
 uv run --no-sync pytest -m hw_smoke tests/hardware/ -v     # session-start gate
 uv run --no-sync pytest -m hw_full tests/hardware/ -v      # per verification phase
-make hardware-tests HW=full SUITE=training                 # one tier of one subsystem
-make quality-full HW=e4b HARNESS_E4B_MODEL=/mnt/ai-data/models/hf/gemma-4-E4B-it
+make hardware-tests HW=full SUITE=platform                 # one tier of one subsystem
 ```
 
 Everything here is a GPU consumer, so the one-job-at-a-time rule in `AGENTS.md` applies
-across every worktree. `--no-sync` is deliberate: a plain `uv run` resyncs the environment
-and triggers a from-source flash-attn build. Its cost is that nothing reconciles `.venv`
-with `uv.lock` either, so a pin that leaves the lock stays installed; `test_venv_lock.py`
-is the smoke-tier check that names such a stray, and `make install` is the repair.
+across every worktree. `--no-sync` is deliberate: it runs what `.venv` already holds
+instead of re-resolving, with no network and no writes. Its cost is that nothing
+reconciles `.venv` with `uv.lock` either, so a pin that leaves the lock stays installed;
+`test_venv_lock.py` is the smoke-tier check that names such a stray, and `make install` is
+the repair.
 
 <!-- inventory:tests:start -->
 
@@ -86,6 +82,5 @@ is the smoke-tier check that names such a stray, and `make install` is the repai
 
 <!-- inventory:tests:end -->
 
-The pairings between these and their sandbox halves are tabulated in
-[../../docs/testing/hardware-tiers.md](../../docs/testing/hardware-tiers.md); the runbooks
-they mirror are under [../../docs/verification/](../../docs/verification/).
+The tiers and the `make quality-full` gate that runs them are described in
+[../../docs/testing/hardware-tiers.md](../../docs/testing/hardware-tiers.md).
