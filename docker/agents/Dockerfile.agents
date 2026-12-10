@@ -16,47 +16,7 @@
 # the global scope.
 ARG UV_VERSION=0.11.28
 
-# Rust arrives the same way and for the same reason: a published image pins the
-# toolchain by tag instead of resolving whatever rustup serves that day. The tag
-# is -slim-bookworm so the copied binaries link against the same Debian 12 glibc
-# 2.36 the node base ships.
-#
-# 1.88.0 matches the workstation (rustc 1.88.0, cargo 1.88.0), so a sandbox gate
-# result means what a workstation result means. Kept in step with
-# rust-harness/rust-toolchain.toml. The workspace's declared minimum is 1.87,
-# where the integer `is_multiple_of` stabilized; the pin is deliberately the
-# host's version rather than that floor.
-#
-# This ARG sits above every FROM for the reason given above: a build arg used in
-# a FROM must be declared in the global scope, or it expands to empty and the
-# stage name is invalid.
-ARG RUST_VERSION=1.88.0
-
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-source
-
-FROM rust:${RUST_VERSION}-slim-bookworm AS rust-source
-
-# The official image uses the minimal rustup profile, which ships neither clippy
-# nor rustfmt. `make quality` runs both, plus rustdoc.
-RUN rustup component add clippy rustfmt
-
-# Resolve the workspace's dependency graph at build time so the gate stays offline
-# at run time, as /work/AGENTS.md claims of it. Only the manifests are copied, so
-# this layer rebuilds when Cargo.lock changes and not when source does. cargo needs
-# each member's target file to exist before it will parse the manifest, hence the
-# stubs; they are discarded with this stage.
-ENV CARGO_HOME=/opt/cargo
-WORKDIR /build
-COPY rust-harness/Cargo.toml rust-harness/Cargo.lock ./
-COPY rust-harness/harness/Cargo.toml harness/Cargo.toml
-COPY rust-harness/obs/Cargo.toml obs/Cargo.toml
-COPY rust-harness/runtime/Cargo.toml runtime/Cargo.toml
-RUN mkdir -p harness/src obs/src runtime/src \
-    && printf 'fn main() {}\n' > harness/src/main.rs \
-    && printf '' > obs/src/lib.rs \
-    && printf '' > runtime/src/lib.rs \
-    && cargo fetch --locked \
-    && rm -rf /opt/cargo/registry/src
 
 # Pinned base. node:22 is the current LTS line; bump deliberately per the
 # repo's pin-then-update rule.
@@ -83,7 +43,8 @@ ARG PYTHON_VERSION=3.12.11
 
 # Runtime tools the agents shell out to. git is required for the worktree
 # workflow; curl/ca-certificates support egress and the acceptance checks; gcc
-# and libc6-dev build the few source distributions in the dependency groups.
+# and libc6-dev build a source distribution should a dependency group resolve
+# to one (every dev and sandbox pin currently ships a wheel).
 #
 # shellcheck is deliberately not here: the dev group pins shellcheck-py, which is
 # the binary the workstation gate runs, and an apt copy on PATH would be a second
@@ -135,11 +96,6 @@ RUN uv python install "${PYTHON_VERSION}" --default --preview \
 # and pytest, so --frozen against uv.lock reproduces the workstation's versions
 # exactly and `make quality` in a sandbox means what it means on the host.
 #
-# Two members are load-bearing beyond testing: runtime/src/npz.rs shells out to
-# python3 to re-read a written shard with np.load, so `cargo test` FAILS rather
-# than skips without numpy, and the cross-language contract tests need gguf to
-# exercise the real Python exporters.
-#
 # Without pytest here no Python test runs in a sandbox at all, which pushes an
 # agent into building a venv on the bind-mounted worktree -- writable and visible
 # to the host, which is the pressure the read-only rootfs exists to remove.
@@ -155,8 +111,8 @@ RUN uv python install "${PYTHON_VERSION}" --default --preview \
 # that tier are the same environment by construction. --active because uv
 # otherwise creates ./.venv instead of using /opt/pyenv.
 #
-# NOTE: the image now depends on uv.lock, so `make agent-sandbox-build` is
-# required after a dependency change, as it already is after a Cargo.lock change.
+# NOTE: the image depends on uv.lock, so `make agent-sandbox-build` is required
+# after a dependency change.
 # The manifests are kept rather than deleted: they are the image's record of what
 # /opt/pyenv was built from, and /work is a bind mount, so they cannot live there.
 COPY pyproject.toml uv.lock /opt/sandbox-env/
@@ -168,47 +124,23 @@ RUN uv venv --python "${PYTHON_VERSION}" /opt/pyenv \
     && rm -rf /tmp/uv-cache
 ENV PATH=/opt/pyenv/bin:$PATH
 
-# Rust toolchain and the prefetched crate registry from the builder stage.
-COPY --from=rust-source /usr/local/rustup /usr/local/rustup
-COPY --from=rust-source /usr/local/cargo /usr/local/cargo
-COPY --from=rust-source /opt/cargo /opt/cargo
-ENV RUSTUP_HOME=/usr/local/rustup \
-    PATH=/usr/local/cargo/bin:$PATH
-
-# CARGO_HOME must be writable and cannot live on the rootfs, which is read-only
-# at run time, nor in $HOME, a 256MB tmpfs. /tmp is the 4GB tmpfs. The seed below
-# copies the baked registry there once per session; /etc/profile.d is sourced
-# because the make wrapper launches a login shell (`sh -lc`). A session that
-# somehow skips it still works — cargo falls back to fetching from crates.io,
-# which the proxy allowlists — it is merely slower.
-ENV CARGO_HOME=/tmp/cargo
-RUN printf '%s\n' \
-    'if [ ! -d "$CARGO_HOME" ]; then' \
-    '  mkdir -p "$CARGO_HOME" && cp -a /opt/cargo/. "$CARGO_HOME"/ 2>/dev/null || true' \
-    'fi' \
-    > /etc/profile.d/cargo-home.sh \
-    && chmod 0644 /etc/profile.d/cargo-home.sh
-
 # Restore the image's PATH under a login shell.
 #
-# The ENV PATH lines above are correct for a non-login invocation, but the make
-# wrapper launches `sh -lc` (Makefile: agent-sandbox), and Debian's /etc/profile
-# assigns PATH unconditionally rather than defaulting it:
+# The ENV PATH line above is correct for a non-login invocation, but the make
+# wrapper launches `sh -lc` (make/agents.mk: agent-sandbox), and Debian's
+# /etc/profile assigns PATH unconditionally rather than defaulting it:
 #
 #   PATH="/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games"
 #
-# That discards /opt/pyenv/bin and /usr/local/cargo/bin, so a session had no
-# cargo at all -- `cd rust-harness && make quality` could not run, though
-# /work/AGENTS.md and .styles/RUST_STYLE.md both state that it does -- and
-# python3 resolved to the bare /usr/local/bin interpreter, which carries no
-# numpy, so runtime/src/npz.rs would fail rather than skip. ruff, mypy, and
+# That discards /opt/pyenv/bin, so python3 resolves to the bare /usr/local/bin
+# interpreter, which carries none of the sandbox environment. ruff, mypy, and
 # shellcheck survived only by happening to sit in the default PATH, which is
-# what made the breakage look like a missing toolchain rather than a lost PATH.
+# what made the breakage look like a missing package rather than a lost PATH.
 #
 # profile.d is sourced after that assignment, so prepending here wins. Keep both
 # mechanisms: ENV for non-login invocations, this for login shells.
 RUN printf '%s\n' \
-    'PATH="/opt/pyenv/bin:/usr/local/cargo/bin:$PATH"' \
+    'PATH="/opt/pyenv/bin:$PATH"' \
     'export PATH' \
     > /etc/profile.d/10-agent-path.sh \
     && chmod 0644 /etc/profile.d/10-agent-path.sh

@@ -19,18 +19,9 @@ YELLOW := \033[33m
 RED := \033[31m
 RESET := \033[0m
 
-# Cap parallel source compilation during `make install` and the training image
-# builds (train-build/export-build pass these through as build args). Several pinned deps
-# (flash-attn, deepspeed, liger-kernel, torchao) build CUDA kernels from source
-# and default to one nvcc/cc1plus job per core, each needing several GB of RAM.
-# Unbounded, that spikes past host RAM and OOM-kills other processes (e.g. the
-# editor). Override for a bigger/smaller box: `make install MAX_JOBS=8`.
-MAX_JOBS ?= 4
-NVCC_THREADS ?= 2
-
 # The inference stack's compose file. Named here rather than in one domain file because
-# four of them consume it (services, ops, interp, cleanup), matching the per-tier
-# convention set by TRAIN_COMPOSE, INTERP_COMPOSE, HARNESS_COMPOSE, and AGENTS_COMPOSE.
+# three of them consume it (services, ops, cleanup), matching AGENTS_COMPOSE, which names
+# the agent sandbox's compose file in make/agents.mk.
 #
 # Every invocation must pass `-f $(INFER_COMPOSE)`. Compose auto-discovers only its four
 # default filenames, none of which carry a domain suffix, so a bare `docker compose` no
@@ -60,15 +51,10 @@ MK_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 # a wildcard would sort alphabetically and scramble the output. help.mk stays last for
 # the same reason.
 include $(MK_DIR)make/services.mk
-include $(MK_DIR)make/training.mk
-include $(MK_DIR)make/interp.mk
-include $(MK_DIR)make/harness.mk
-include $(MK_DIR)make/site.mk
 include $(MK_DIR)make/ops.mk
 include $(MK_DIR)make/python.mk
 include $(MK_DIR)make/quality.mk
 include $(MK_DIR)make/agents.mk
 include $(MK_DIR)make/cleanup.mk
 include $(MK_DIR)make/quickstart.mk
-include $(MK_DIR)make/verify.mk
 include $(MK_DIR)make/help.mk

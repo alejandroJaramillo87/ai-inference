@@ -22,9 +22,9 @@ gpu-up: ## Start only GPU services (llama-gpu + vllm-gpu)
 	docker compose -f $(INFER_COMPOSE) up -d llama-gpu vllm-gpu
 	@echo "$(GREEN)GPU services started on ports 8002 (llama) and 8003 (vllm).$(RESET)"
 
-# The organism judge and the teacher swap need vllm-gpu alone; gpu-up would
-# also build and load llama-gpu, which takes VRAM the teacher needs.
-vllm-up: ## Start only vllm-gpu (the teacher and judge service)
+# gpu-up would also build and load llama-gpu, which contends with vllm-gpu for
+# the same card; this leaves the VRAM to vllm-gpu alone.
+vllm-up: ## Start only vllm-gpu (high-throughput batch serving)
 	@echo "$(CYAN)Starting vllm-gpu...$(RESET)"
 	docker compose -f $(INFER_COMPOSE) up -d vllm-gpu
 	@echo "$(GREEN)vllm-gpu started on port 8003.$(RESET)"

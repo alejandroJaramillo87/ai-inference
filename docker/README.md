@@ -26,24 +26,20 @@ that builds from it.
 
 ## Traps
 
-**Not every stack starts with `make up`.** The rust-harness and agents stacks use separate
-compose files and are deliberately excluded — they are interactive tools, not services.
-`make clean` is scoped and leaves the agent sandbox alone; `make prune` is host-wide and
-destructive.
+**Not every stack starts with `make up`.** The agent sandbox uses a separate compose file and
+is deliberately excluded — it is an interactive tool, not a service. `make clean` is scoped
+and leaves the agent sandbox alone; `make prune` is host-wide and destructive.
 
 **Only one GPU consumer runs at a time.** `llama-gpu` and `vllm-gpu` contend for the same
-card, and the training and interp stacks each carry their own compose file so they cannot
-be started alongside inference by accident.
+card.
 
-**The agent sandbox image is coupled to the Rust workspace.** See
-[agents/](agents/README.md) for what forces a rebuild and why its egress is an allowlist.
+**The agent sandbox image is built from `uv.lock`.** See [agents/](agents/README.md) for what
+forces a rebuild and why its egress is an allowlist.
 
 ## Entry points
 
 ```bash
 make up                  # the inference services
-make train-build         # training image
-make interp-up           # interpretability workbench
 make agent-sandbox-build # rebuild the agent sandbox
 ```
 

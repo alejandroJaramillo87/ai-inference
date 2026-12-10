@@ -69,10 +69,9 @@ services:
     # switch to the long-form mount syntax would drop them silently.
     tmpfs:
       - /home/node:size=256M,mode=0700,uid=1000,gid=1000,noexec,nosuid,nodev
-      # /tmp also holds CARGO_HOME, seeded from the image's prefetched registry:
-      # the .crate cache plus the sources cargo extracts from it. 1G left no
-      # headroom once the workspace's dependency tree unpacked. Build artifacts
-      # are not here - target/ defaults into the bind-mounted worktree.
+      # 4G was sized for the former Rust harness's crate registry, which
+      # sessions unpacked here (b6402ab); /tmp now holds the uv cache and
+      # scratch files.
       - /tmp:size=4G,mode=1777,noexec,nosuid,nodev
       # Masks the worktree's .venv, which belongs to the workstation: it arrives
       # over the bind mount pointing at a host interpreter that does not exist in
@@ -85,18 +84,14 @@ services:
       # container. Small on purpose -- an actual install would exhaust it and say
       # so, rather than quietly building a second environment over the mount.
       - /work/.venv:size=16M,mode=0755,uid=1000,gid=1000,noexec,nosuid,nodev
-    # 8G covers editing, linting, and the rust gate against the tiny fixture. The
-    # CPU backend dequantizes every tensor to f32 at load, so a real checkpoint
-    # costs far more than its on-disk size: E2B's body plus main embedding is
-    # roughly 2.28B parameters (~9.1GB as f32) and E4B's roughly 4.67B (~18.7GB),
-    # before the KV cache, which this backend keeps at full sequence length for
-    # every layer. 32G fits E4B with headroom and still leaves the 128GB host
-    # three quarters free. Raise deliberately; a runaway session can claim all of
-    # this.
-    # CPU is capped for a bug rather than an attack: a runaway `cargo build -j`
-    # should degrade the session, not the workstation -- and an unattended
-    # session is exactly when that would happen. 24 of the 9950X's 32 threads
-    # leaves the host responsive while keeping the rust gate well parallelised.
+    # Memory: 32G was sized for the former Rust harness loading a real checkpoint
+    # on its CPU backend (b6402ab); editing, linting, and the test suite need far
+    # less. It still leaves the 128GB host three quarters free. Raise
+    # deliberately; a runaway session can claim all of this.
+    # CPU is capped for a bug rather than an attack: a runaway parallel build or
+    # test run should degrade the session, not the workstation -- and an
+    # unattended session is exactly when that would happen. 24 of the 9950X's 32
+    # threads leaves the host responsive while keeping parallel work fast.
     #
     # pids is the fork-bomb ceiling, on the same reasoning.
     #

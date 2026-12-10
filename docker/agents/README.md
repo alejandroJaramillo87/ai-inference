@@ -22,10 +22,9 @@ configuration the image ships: autoupdate and sharing off.
 
 ## Traps
 
-**The image is coupled to the Rust workspace.** `Dockerfile.agents` bakes in the toolchain
-pinned by `rust-harness/rust-toolchain.toml` and a prefetched crate registry, so
-`make agent-sandbox-build` is required after changing that file, `rust-harness/Cargo.lock`,
-`uv.lock`, or anything under this directory.
+**The image is built from the lockfile.** `Dockerfile.agents` bakes the dev and sandbox
+dependency groups in from `uv.lock`, so `make agent-sandbox-build` is required after changing
+`uv.lock` or anything under this directory.
 
 **Egress is the allowlist.** HTTPS is allowlisted by CONNECT host in `proxy/squid.conf`, with
 no TLS interception, which is why `uv sync` cannot reach the pytorch index from inside a

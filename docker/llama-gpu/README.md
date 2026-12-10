@@ -20,9 +20,7 @@ source of truth; this directory is what that definition builds from.
 
 ## Traps
 
-**One GPU consumer at a time.** `llama-gpu` and `vllm-gpu` contend for the same card, and
-the training and interp stacks each carry their own compose file so they cannot be started
-alongside inference by accident.
+**One GPU consumer at a time.** `llama-gpu` and `vllm-gpu` contend for the same card.
 
 ## Consumers
 

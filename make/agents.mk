@@ -79,10 +79,9 @@ agent-role-tests: ## Run the LLM acceptance test for every QA subagent role (spe
 ##@ Workflow Automation (escalation ladder — see docs/agents/README.md)
 
 # Provisioning tier for `make worktree-<name>`. sandbox (the default) is the torch-free
-# agent environment; full matches `make install`, so the worktree can run the training
-# suite and GPU work without a follow-up manual sync. A torch-free venv still runs the
-# suite green — it skips ~36 training tests rather than failing — so the tier is an
-# explicit choice, never inferred.
+# agent environment, enough for `make quality` and `make test`; full matches
+# `make install`, so the worktree can run the hardware tier and GPU work without a
+# follow-up manual sync. The tier is an explicit choice, never inferred.
 TIER ?= sandbox
 
 worktree-%: ## Create a git worktree ../ai-experiments-<name> on branch task/<name> (TIER=sandbox|full)
@@ -90,7 +89,7 @@ worktree-%: ## Create a git worktree ../ai-experiments-<name> on branch task/<na
 	case "$(TIER)" in \
 	  sandbox|full) ;; \
 	  *) printf '$(RED)[ERROR]$(RESET) Unknown TIER: %s\n' "$(TIER)"; \
-	     printf '  Accepted: sandbox (torch-free, default), full (all groups and extras)\n'; \
+	     printf '  Accepted: sandbox (torch-free, default), full (core and all groups)\n'; \
 	     printf '  Command: make worktree-%s TIER=full\n' "$$name"; \
 	     exit 1;; \
 	esac; \
@@ -111,14 +110,13 @@ worktree-%: ## Create a git worktree ../ai-experiments-<name> on branch task/<na
 	fi; \
 	printf '[INFO] GPU/benchmark work stays serialized across all worktrees (see AGENTS.md)\n'; \
 	if [ "$(TIER)" = full ]; then \
-	  printf '[RUN] Provisioning .venv (TIER=full): all groups and extras\n'; \
-	  printf '[INFO] Compiles CUDA extensions (flash-attn); expect several GB and a long build\n'; \
-	  sync_cmd="MAX_JOBS=$(MAX_JOBS) NVCC_THREADS=$(NVCC_THREADS) uv sync --frozen --all-groups --all-extras"; \
-	  ready="the full test suite, training, and GPU work are ready"; \
+	  printf '[RUN] Provisioning .venv (TIER=full): core and all groups\n'; \
+	  sync_cmd="uv sync --frozen --all-groups"; \
+	  ready="the hardware tier and GPU work are ready"; \
 	else \
 	  printf '[RUN] Provisioning .venv (TIER=sandbox): dev + sandbox groups (torch-free)\n'; \
 	  sync_cmd="uv sync --frozen --only-group dev --only-group sandbox"; \
-	  ready="make quality and non-GPU make test are ready; torch-gated tests skip"; \
+	  ready="make quality and make test are ready; the hardware tier needs TIER=full"; \
 	fi; \
 	if (cd "$$dir" && eval "$$sync_cmd"); then \
 	  printf '[OK] .venv provisioned (TIER=%s): %s\n' "$(TIER)" "$$ready"; \
@@ -321,7 +319,7 @@ agent-sandbox: ## Contained agent session: AGENT=claude|opencode NAME=<task> [PR
 # squid.conf took effect only if someone happened to build agent-proxy by hand --
 # and the failure was silent, since a stale allowlist looks exactly like a wrong
 # entry. The proxy image is small and rarely changes, so rebuilding it is cheap.
-agent-sandbox-build: ## Rebuild the agent sandbox images (required after editing docker/agents/Dockerfile.agents, docker/agents/proxy/*, uv.lock, or rust-harness/Cargo.lock)
+agent-sandbox-build: ## Rebuild the agent sandbox images (required after editing docker/agents/Dockerfile.agents, docker/agents/proxy/*, or uv.lock)
 	@echo "$(CYAN)Building agent sandbox images...$(RESET)"
 	AGENT_WORKTREE=$(CURDIR) docker compose -f $(AGENTS_COMPOSE) -p $(AGENTS_PROJECT) build agent agent-proxy
 	@echo "$(GREEN)Agent sandbox images built.$(RESET)"

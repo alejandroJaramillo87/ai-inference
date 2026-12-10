@@ -48,13 +48,13 @@ format: ## Format code with ruff
 # sentence.
 #
 # check_make_targets.py extends the same idea from names to commands. Neither gate above can
-# see `make sae-eval`, and a documented command is the assertion a reader acts on first: a
+# see `make vllm-up`, and a documented command is the assertion a reader acts on first: a
 # wrong path costs a grep, a wrong target costs the afternoon spent believing the tool is
 # broken. Renaming a target touches one line of one .mk file, so the documentation naming it
-# is exactly what nobody thinks to update -- a rename of that one target was measured to
-# surface in eight places across four documents. It reads targets lexically from the three
-# Makefiles rather than shelling out to `make help`, and it reads invocations only from
-# fenced blocks and code spans, because `make` is also an English verb.
+# is exactly what nobody thinks to update -- one rename was measured to surface in eight
+# places across four documents. It reads targets lexically from the Makefiles rather than
+# shelling out to `make help`, and it reads invocations only from fenced blocks and code
+# spans, because `make` is also an English verb.
 #
 # check_doc_counts.py compares a document against itself: a heading reading `## Open (3)`
 # asserts a fact about the rows beneath it, and the two are edited at different moments.
@@ -78,51 +78,31 @@ format: ## Format code with ruff
 # token stated both. The gate fails a ToC whose order differs from the headings, an id that
 # heads two entries or returns after retirement, and a dependency on a later entry.
 #
-# check_surface_census.py is the only gate here that starts from the code. Every other one
-# reads the documentation and asks whether it is true, which cannot see a feature nobody
-# thought to document: `attention-capture` and `layer-diff` shipped as binaries named once
-# each in prose, and `long-context-golden` and `tiny-model` were named nowhere at all. It
-# enumerates the rust-harness command line from the `Flag` literals and subtracts what the
-# runbooks mention. A mention is a low bar deliberately -- whether the mention verifies
-# anything is the check above's question, and a reader's.
+# check_kb_refs.py holds the ends of a cross-reference together. Known-bug ids sit in
+# permanent source comments and test docstrings, so a deleted ledger row breaks a reference
+# in the direction hardest to notice: the code still runs and the comment still reads
+# sensibly. Written by hand during the 2026-08-08 ledger reset, where it immediately caught a
+# row deleted as unverified that the runbook recorded as observed on the workstation.
 #
-# check_kb_refs.py holds the ends of a cross-reference together. Thirty-one known-bug ids sit
-# in permanent source comments and one is asserted as a literal string by a test, so a
-# deleted ledger row breaks a reference in the direction hardest to notice: the code still
-# compiles and the comment still reads sensibly. Written by hand during the 2026-08-08 ledger
-# reset, where it immediately caught a row deleted as unverified that the runbook recorded as
-# observed on the workstation.
-#
-# All three carry the empty-set guard, and the two that resolve against a table carry a
-# second one -- an empty target set or an empty ledger would fail every reference rather than
-# none, which is a confusing way to learn the gate is broken.
+# check_make_targets.py and check_kb_refs.py both carry the empty-set guard, and because each
+# resolves against a table, a second one -- an empty target set or an empty ledger would fail
+# every reference rather than none, which is a confusing way to learn the gate is broken.
 #
 # check_group_pin_parity.py is the same idea applied to pyproject.toml rather than to prose.
-# The sandbox group re-pins thirteen packages that core, interp and training also pin, so a
-# torch-free environment can still collect the suite, and its own comment states the
-# obligation to keep them equal. Nothing enforced it: `uv lock --check` proves one resolution
-# is internally consistent, not that two literal `==` strings agree, so bumping a core pin
-# left the sandbox copy behind silently -- surfacing later as a sandbox that resolves
-# differently from the workstation, which is the worst place to have an unexplained
-# difference. Exact pins only: a package pinned in one section and left free in another is
-# normal, and only two exact pins can contradict each other.
+# A package pinned exactly in two sections -- core and a group, or two groups -- must carry
+# one version in both. `uv lock --check` proves one resolution is internally consistent, not
+# that two literal `==` strings agree: when the sandbox group re-pinned core packages so a
+# torch-free environment could collect the suite, bumping a core pin left the sandbox copy
+# behind silently -- surfacing later as a sandbox that resolves differently from the
+# workstation, which is the worst place to have an unexplained difference. Exact pins only: a
+# package pinned in one section and left free in another is normal, and only two exact pins
+# can contradict each other.
 #
 # check_command_prompts.py reads the command blocks the other doc gates take their
 # invocations from, and fails when one carries a `$ ` prompt marker: pasted into a shell,
 # `$ make quality` is a command named `$`. The style guide once prescribed the marker, so
 # 210 blocks carried it until the 2026-09-04 sweep. Transcripts keep their prompt under a
 # `console` tag or an Observed heading, which the gate does not read.
-#
-# check_site_reference.py holds the committed page rendered from each binary's --help, under
-# site/docs/rust-harness/reference/, to the flag table it was rendered from. The pages are
-# committed so the site builds without cargo, which is also how they go stale: a flag added
-# to the table ships in the binary and stays absent from its page until `make site-gen` is
-# run again. The gate enumerates the same `Flag` literals the census reads and fails on a
-# binary with no page, a page for no binary, or a flag its page does not show. It needs
-# neither cargo nor node, so it runs in the sandbox; `make site-check` is the stricter
-# workstation form that regenerates and diffs. check_site_interp_reference.py is the same
-# gate for the interp verbs under site/docs/interp/reference/, reading the argparse
-# literals in interp/commands/ instead of the Rust Flag literals.
 #
 # check_inventory.py is the same generated-artifact pattern applied to the navigation
 # READMEs. Each table between an inventory marker pair is rendered by
@@ -133,9 +113,9 @@ format: ## Format code with ruff
 # quotes it. A hand-kept inventory would be true on the day it was written and silently
 # wrong after the next module is added or renamed, so the gate regenerates in memory and
 # diffs against what is committed, printing the difference rather than only reporting
-# one. It also holds the hubs complete: under tests/ and training/ every package or test
-# directory carries a README with a table, so a new one fails the gate until it is
-# documented. It needs no torch and no collected session, so it runs in the sandbox.
+# one. It also holds the hubs complete: under each hub root the gate names, every directory
+# carries a README with a table, so a new one fails the gate until it is documented. It
+# needs no torch and no collected session, so it runs in the sandbox.
 #
 # check_toc.py is the same pattern applied to a document's own index. The list between
 # a toc marker pair is rendered by scripts/docs/gen_toc.py from the document's H2 and H3
@@ -145,11 +125,6 @@ format: ## Format code with ruff
 # and one that grows past it fails until `gen_toc.py <file>` adds it. Frozen records are
 # outside both rules, by the same paths every other gate exempts, because a frozen
 # record is never edited. It reads the files' own lines, so it runs in the sandbox.
-#
-# The site build is last, after the rust gate, and skips itself with [SKIP] when
-# site/node_modules is absent -- a fresh sandbox has none, because installing them needs
-# the network, in the same way `uv lock --check` is skipped above. With them present the
-# build is offline and fails on a broken link or anchor.
 #
 # Shell files are enumerated with find, not `git ls-files`. The git form fails in a
 # contained agent sandbox (/work is a linked worktree whose gitdir is outside the bind
@@ -163,7 +138,7 @@ format: ## Format code with ruff
 # dies on a missing tool -- and the gate has to be followed by `make install` to
 # undo what it did. Checking first turns that into a named error that changes
 # nothing. Skipped in a sandbox, which has no .venv by design.
-quality: ## Run the full quality gate (format check, lint, mypy, lock check, doc refs, retired names, make targets, doc counts, KB refs, pin parity, command prompts, site reference, site interp reference, inventory, toc, shellcheck, rust gate, site build)
+quality: ## Run the full quality gate (format check, lint, mypy, lock check, doc refs, retired names, make targets, doc counts, KB refs, runbook entries, runbook ids, pin parity, command prompts, inventory, toc, shellcheck)
 ifndef AI_SANDBOX
 	@if [ ! -x .venv/bin/ruff ] || [ ! -e "$$(readlink -f .venv/bin/python 2>/dev/null)" ]; then \
 	  printf '[ERROR] .venv is missing, incomplete, or points at an interpreter that no longer exists\n'; \
@@ -193,55 +168,44 @@ endif
 	$(RUN_PY) python scripts/docs/check_kb_refs.py
 	$(RUN_PY) python scripts/docs/check_runbook_entries.py
 	$(RUN_PY) python scripts/docs/check_runbook_ids.py
-	$(RUN_PY) python scripts/docs/check_surface_census.py
 	$(RUN_PY) python scripts/docs/check_group_pin_parity.py
 	$(RUN_PY) python scripts/docs/check_command_prompts.py
-	$(RUN_PY) python scripts/docs/check_site_reference.py
-	$(RUN_PY) python scripts/docs/check_site_interp_reference.py
 	$(RUN_PY) python scripts/docs/check_inventory.py
 	$(RUN_PY) python scripts/docs/check_toc.py
 	@files=$$(find . -name '*.sh' -type f \
 	    -not -path './.git/*' -not -path './.venv/*' \
-	    -not -path './node_modules/*' -not -path '*/target/*' \
-	    -not -path './.pytest-tmp/*' | sort); \
+	    -not -path './node_modules/*' -not -path './.pytest-tmp/*' | sort); \
 	if [ -z "$$files" ]; then \
 	  printf '[ERROR] shellcheck: enumerated zero shell scripts; the gate would pass without linting anything\n'; \
 	  exit 1; \
 	fi; \
 	printf '[INFO] shellcheck: %s files\n' "$$(printf '%s\n' "$$files" | wc -l)"; \
 	printf '%s\n' "$$files" | xargs $(RUN_PY) shellcheck --severity=warning
-	@if [ -d rust-harness ]; then $(MAKE) -C rust-harness quality; fi
-	$(MAKE) site-build
 
 # Hardware tier for `make quality-full`. smoke is the before-every-session tier: under five
 # minutes, no model downloads, temporary-directory writes only. full may allocate
 # near-capacity VRAM and load real models, so it is opt-in -- a gate nobody will run is not
 # a gate.
 #
-# e4b is full plus the checks that need the real Gemma 4 E4B checkpoint on disk. It is a
-# provisioning precondition rather than a third tier of hardware stress: the same GPU runs
-# it, and what separates it is whether a 14 GiB checkpoint is present. Kept opt-in for the
-# reason the marker is deselected by default -- no sandbox has the checkpoint, and a tier
-# that fails for an absent file teaches everyone to ignore it.
-#
-# Deliberately not named TIER. make/agents.mk:86 already owns that variable with a different
+# Deliberately not named TIER. make/agents.mk already owns that variable with a different
 # accepted set (sandbox|full) and a `?=` default; a second `?=` in this file would win by
 # include order and silently hand `worktree-%` a value it rejects.
 HW ?= smoke
-# Which subsystem's hardware tests `hardware-tests` runs: one of the four subsystem
-# markers pyproject.toml registers, or every test of the tier. Only that target reads it;
-# `quality-full` runs the whole tier by design.
+# Which subsystem's hardware tests `hardware-tests` runs: a subsystem marker pyproject.toml
+# registers, or every test of the tier. Only that target reads it; `quality-full` runs the
+# whole tier by design.
 SUITE ?= all
 
 # The gate that runs everything. `make quality` skips pytest entirely and `make test`
-# deselects both hardware markers (pyproject.toml:263), so until this target existed "I ran
-# the gate" meant the cheapest of the three commands and the hardware tier was in no gate at
-# all.
+# deselects both hardware markers (pyproject.toml addopts), so until this target existed
+# "I ran the gate" meant the cheapest of the three commands and the hardware tier was in no
+# gate at all.
 #
-# The torch probe is the load-bearing step. tests/conftest.py:62 decides between
-# `[TIER] sandbox` and `[TIER] full` on exactly this condition, and a torch-free run skips
-# its way to green -- so the suite would report a partial run as a pass. Checking the
-# condition at its source rather than grepping the printed line keeps the gate from
+# The torch probe runs before anything else. The hardware tier's GPU tests take torch from
+# a fixture in tests/hardware/conftest.py, so in a torch-free environment each one errors at
+# setup instead of measuring the card -- after the whole of `make quality` and the suite
+# have already run. tests/conftest.py reports `[TIER] sandbox` on exactly this condition;
+# checking it at its source rather than grepping the printed line keeps the gate from
 # depending on the wording of a terminal-summary string that no test pins.
 quality-full: ## Run the whole gate: quality, the suite, and the hardware smoke tier (HW=smoke|full)
 ifdef AI_SANDBOX
@@ -252,52 +216,36 @@ ifdef AI_SANDBOX
 	exit 1
 else
 	@case "$(HW)" in \
-	  smoke|full|e4b) ;; \
+	  smoke|full) ;; \
 	  *) printf '[ERROR] quality-full: unknown HW: %s\n' "$(HW)"; \
-	     printf '  Accepted: smoke (under five minutes, default), full (near-capacity VRAM, real models),\n'; \
-	     printf '            e4b (full plus the checks needing the real E4B checkpoint on disk)\n'; \
+	     printf '  Accepted: smoke (under five minutes, default), full (near-capacity VRAM, real models)\n'; \
 	     printf '  Command: make quality-full HW=full\n'; \
 	     exit 1;; \
 	esac
 	@printf '[INFO] GPU/benchmark work stays serialized across all worktrees (see AGENTS.md)\n'
 	@$(RUN_PY) python -c 'import torch' 2>/dev/null || { \
-	  printf '[ERROR] quality-full: torch is not importable, so the suite would skip its way to green\n'; \
+	  printf '[ERROR] quality-full: torch is not importable, so the hardware tier cannot reach the GPU\n'; \
 	  printf '  Found: the environment is the torch-free sandbox tier; the run would report [TIER] sandbox\n'; \
-	  printf '  Solution: provision the full tier\n'; \
+	  printf '  Solution: provision the full environment\n'; \
 	  printf '  Command: make install\n'; \
 	  exit 1; \
 	}
 	$(MAKE) quality
 	$(MAKE) test
 	$(RUN_PY) pytest -m hw_smoke -v
-	@case "$(HW)" in full|e4b) \
+	@if [ "$(HW)" = full ]; then \
 	  printf '[RUN] hardware full tier: near-capacity VRAM and real model loads\n'; \
-	  $(RUN_PY) pytest -m hw_full -v;; \
-	esac
-	@if [ "$(HW)" = e4b ]; then \
-	  printf '[RUN] E4B tier: checks that need the real checkpoint on disk\n'; \
-	  if [ -z "$(HARNESS_E4B_MODEL)" ]; then \
-	    printf '[ERROR] quality-full HW=e4b: HARNESS_E4B_MODEL is unset, so every check would skip its way to green\n'; \
-	    printf '  Found: the tier names the checkpoint through one variable so no test hard-codes a path.\n'; \
-	    printf '  Solution: point it at the instruction-tuned safetensors directory\n'; \
-	    printf '  Command: make quality-full HW=e4b HARNESS_E4B_MODEL=/mnt/ai-data/models/hf/gemma-4-E4B-it\n'; \
-	    exit 1; \
-	  fi; \
-	  HARNESS_E4B_MODEL="$(HARNESS_E4B_MODEL)" $(RUN_PY) pytest -m hw_e4b -v; \
-	  HARNESS_E4B_MODEL="$(HARNESS_E4B_MODEL)" $(MAKE) -C rust-harness test-e4b; \
+	  $(RUN_PY) pytest -m hw_full -v; \
 	fi
 endif
 
-# One tier of one subsystem, for the runs that are not the whole gate: the training
-# slice of hw_full is minutes of GPU (a QLoRA train, interrupt and resume; a merge and
-# a harness chat) that a session verifying the harness has no reason to pay for, and
-# the reverse holds for the E4B chats. Selection is the tier marker and the subsystem
-# marker together, so the default-selection guard in pyproject.toml still applies:
-# a bare `-m training` would re-enable every tier, because a command-line -m replaces
-# addopts rather than adding to it. The refusals are quality-full's, for the same
-# reasons; the e4b arm adds the rust workspace's E4B tests only when the harness is
-# in the selection, since nothing else in that workspace reads the checkpoint.
-hardware-tests: ## Run one hardware tier for one subsystem (HW=smoke|full|e4b SUITE=harness|training|interp|platform|all)
+# One hardware tier on its own, for the runs that are not the whole gate: a session
+# checking the card has no reason to pay for `make quality` and the suite first. Selection
+# is the tier marker, and the subsystem marker with it when SUITE names one, so the
+# default-selection guard in pyproject.toml still applies: a bare `-m platform` would
+# re-enable every tier, because a command-line -m replaces addopts rather than adding to
+# it. The refusals are quality-full's, for the same reasons.
+hardware-tests: ## Run one hardware tier on its own (HW=smoke|full SUITE=platform|all)
 ifdef AI_SANDBOX
 	@printf '[ERROR] hardware-tests: this target requires the workstation\n'; \
 	printf '  Found: AI_SANDBOX is set, so there is no GPU, no /mnt/ai-data, and no running services.\n'; \
@@ -306,41 +254,28 @@ ifdef AI_SANDBOX
 	exit 1
 else
 	@case "$(HW)" in \
-	  smoke|full|e4b) ;; \
+	  smoke|full) ;; \
 	  *) printf '[ERROR] hardware-tests: unknown HW: %s\n' "$(HW)"; \
-	     printf '  Accepted: smoke (under five minutes, default), full (near-capacity VRAM, real models),\n'; \
-	     printf '            e4b (the checks needing the real E4B checkpoint on disk)\n'; \
-	     printf '  Command: make hardware-tests HW=full SUITE=training\n'; \
+	     printf '  Accepted: smoke (under five minutes, default), full (near-capacity VRAM, real models)\n'; \
+	     printf '  Command: make hardware-tests HW=full\n'; \
 	     exit 1;; \
 	esac
 	@case "$(SUITE)" in \
-	  harness|training|interp|platform|all) ;; \
+	  platform|all) ;; \
 	  *) printf '[ERROR] hardware-tests: unknown SUITE: %s\n' "$(SUITE)"; \
-	     printf '  Accepted: harness, training, interp, platform, all (default)\n'; \
-	     printf '  Command: make hardware-tests HW=full SUITE=training\n'; \
+	     printf '  Accepted: platform, all (default)\n'; \
+	     printf '  Command: make hardware-tests HW=full SUITE=platform\n'; \
 	     exit 1;; \
 	esac
 	@printf '[INFO] GPU/benchmark work stays serialized across all worktrees (see AGENTS.md)\n'
 	@$(RUN_PY) python -c 'import torch' 2>/dev/null || { \
-	  printf '[ERROR] hardware-tests: torch is not importable, so the suite would skip its way to green\n'; \
+	  printf '[ERROR] hardware-tests: torch is not importable, so the hardware tier cannot reach the GPU\n'; \
 	  printf '  Found: the environment is the torch-free sandbox tier; the run would report [TIER] sandbox\n'; \
-	  printf '  Solution: provision the full tier\n'; \
+	  printf '  Solution: provision the full environment\n'; \
 	  printf '  Command: make install\n'; \
 	  exit 1; \
 	}
-	@if [ "$(HW)" = e4b ] && [ -z "$(HARNESS_E4B_MODEL)" ]; then \
-	  printf '[ERROR] hardware-tests HW=e4b: HARNESS_E4B_MODEL is unset, so every check would skip its way to green\n'; \
-	  printf '  Found: the tier names the checkpoint through one variable so no test hard-codes a path.\n'; \
-	  printf '  Solution: point it at the instruction-tuned safetensors directory\n'; \
-	  printf '  Command: make hardware-tests HW=e4b SUITE=harness HARNESS_E4B_MODEL=/mnt/ai-data/models/hf/gemma-4-E4B-it\n'; \
-	  exit 1; \
-	fi
 	@if [ "$(SUITE)" = all ]; then expr="hw_$(HW)"; else expr="hw_$(HW) and $(SUITE)"; fi; \
 	printf '[RUN] hardware tests: -m "%s"\n' "$$expr"; \
-	HARNESS_E4B_MODEL="$(HARNESS_E4B_MODEL)" $(RUN_PY) pytest -m "$$expr" tests/hardware -v
-	@if [ "$(HW)" = e4b ] && { [ "$(SUITE)" = harness ] || [ "$(SUITE)" = all ]; }; then \
-	  printf '[RUN] E4B tier: the rust workspace tests that read the checkpoint\n'; \
-	  HARNESS_E4B_MODEL="$(HARNESS_E4B_MODEL)" $(MAKE) -C rust-harness test-e4b; \
-	fi
+	$(RUN_PY) pytest -m "$$expr" tests/hardware -v
 endif
-
