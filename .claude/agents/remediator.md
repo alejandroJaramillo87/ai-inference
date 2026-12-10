@@ -43,9 +43,9 @@ and wait for the human. Never claim to have run a host-side command.
    two binaries, a writer and a reader — usually breaks on both sides, and fixing one
    side is a partial fix reported as a whole one.
 6. Run the project gate for the code you touched and record its output. `make quality` covers
-   Python, shell, and the Rust workspace, and behaves identically here and on the workstation;
-   only `uv lock --check` is skipped, with a `[SKIP]` line saying so. Record the skip count,
-   not only the exit code.
+   Python, shell, and the documentation gates, and behaves identically here and on the
+   workstation; only `uv lock --check` is skipped, with a `[SKIP]` line saying so. Record the
+   skip count, not only the exit code.
 
 ## Output
 

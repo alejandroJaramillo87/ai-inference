@@ -115,12 +115,13 @@ adding a row here means adding it there.
 
 Two asymmetries in the QA roles, recorded so "the two wirings agree" stays honest:
 
-- **`memory` is Claude-only.** `bug-hunter`, `triage-agent`, and `doc-auditor` keep a
+- **`memory` is Claude-only.** `bug-hunter`, `triage-agent`, and `doc-auditor` declare a
   project-scoped memory directory (`.claude/agent-memory/<role>/`, version-controlled)
   so refuted claims and aspirational documents survive into the next campaign. OpenCode
   has no equivalent, so the memory steps in those bodies are inert there and the
-  OpenCode permission is `edit: deny`. `feature-implementer` also declares `memory: project`
-  but has accumulated no memory directory yet; the key is harmless until it writes one.
+  OpenCode permission is `edit: deny`. `feature-implementer` also declares `memory: project`.
+  Only `triage-agent` and `doc-auditor` hold a memory directory at present; the key is
+  harmless until a role writes one.
 
   **Every memory file carries an expiry.** Two frontmatter fields are mandatory:
 
@@ -129,10 +130,10 @@ Two asymmetries in the QA roles, recorded so "the two wirings agree" stays hones
   stale_when: <observable event that invalidates this memory>
   ```
 
-  `stale_when` names a condition a later agent can actually evaluate — "`ArchitectureSpec`
-  gains per-layer-type fields", not "this gets fixed". Phase 2 of the bug-bash ladder
-  re-grades memory against these fields before the finders run, and a memory whose trigger
-  has fired is re-checked and rewritten rather than trusted.
+  `stale_when` names a condition a later agent can actually evaluate — "the orchestrator
+  stops reattaching evidence fields from the input ledger", not "this gets fixed". Phase 2
+  of the bug-bash ladder re-grades memory against these fields before the finders run, and
+  a memory whose trigger has fired is re-checked and rewritten rather than trusted.
 
   The reason is a failure this repository has already had. Memory is written in the
   imperative — "fold this into the known root rather than filing it as new" — so a memory

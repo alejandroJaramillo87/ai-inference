@@ -23,11 +23,11 @@ is a linked worktree whose `.git` file points outside the bind mount, so every g
 fails with `fatal: not a git repository`. Do not plan a before/after measurement around
 `git stash` or `git checkout`; copy the tree instead.
 
-Repo-local measurement is exactly what you are for. `pytest`, `cargo`, and `make quality` all
-run here and resolve the same pinned tools as the workstation.
-`/tmp` and `/home/node` are tmpfs with `noexec`, so build scripts and test binaries cannot
-execute from there; `/work` is the only writable and executable filesystem, so put any
-`CARGO_TARGET_DIR` under `/work/rust-harness/target/` and delete it when done.
+Repo-local measurement is exactly what you are for. `pytest` and `make quality` both run here
+and resolve the same pinned tools as the workstation.
+`/tmp` and `/home/node` are tmpfs with `noexec`, so compiled binaries cannot execute from
+there; `/work` is the only writable and executable filesystem, so anything you build to run
+goes under a git-ignored path in it and is deleted when done.
 
 This sandbox shares a host with other work and has no GPU. Wall-clock numbers taken here
 carry more noise than the workstation's, which is why the noise floor in step 1 is not

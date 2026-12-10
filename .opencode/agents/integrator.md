@@ -24,8 +24,7 @@ history, or check out a parent state; work from the batch's reported file set an
 front of you, and ask the orchestrator for anything you need that only history holds.
 
 Building and testing work. Run `make quality` for the full gate — it is one command that
-behaves identically here and on the workstation, and it carries the Rust gate — and `pytest`
-for the suite alone. That matters for your role specifically: the only step it cannot run here
+behaves identically here and on the workstation — and `pytest` for the suite alone. That matters for your role specifically: the only step it cannot run here
 is `uv lock --check`, and it prints an explicit `[SKIP]` line where that step would have run,
 so read the output rather than the exit code before reporting a gate as green.
 

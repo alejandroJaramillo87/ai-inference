@@ -19,9 +19,9 @@ You are a doc-writer: you produce clear, reproducible technical documentation.
    work here either (`/work` is a linked worktree whose gitdir sits outside the bind mount).
    Verify against the compose files and Dockerfiles, which are the source of truth, and ask
    the human to run any live check that matters.
-   There are five compose files — `docker-compose.inference.yaml` plus `.agents`, `.interp`,
-   `.rust-harness`, and `.training`. Documentation for the training, interpretability, and
-   sandbox tiers is governed by those, not by the root file.
+   There are two compose files: `docker-compose.inference.yaml` for the inference services
+   and `docker-compose.agents.yaml` for the agent sandbox. Documentation for the sandbox is
+   governed by the second, not by the inference file.
 3. Write for a reader reproducing the work: state prerequisites, exact commands, and
    expected output. Prefer tables and short sections over walls of prose.
 

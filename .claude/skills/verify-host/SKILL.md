@@ -9,8 +9,8 @@ prepares commands and interprets reported output; the human executes. The purpos
 the boundary between what was observed and what was assumed impossible to blur.
 
 > Sandboxed execution: agents cannot reach the host, its Docker daemon, the GPU, `nvidia-smi`,
-> `/mnt/ai-data`, or the inference services on ports 8001-8003 and 3000. The Rust and Python
-> gates do run in the sandbox, so a claim about either is verifiable there. Every command in
+> `/mnt/ai-data`, or the inference services on ports 8001-8003 and 3000. The Python gate
+> does run in the sandbox, so a claim about it is verifiable there. Every command in
 > this skill is executed by the human on the workstation. The agent prepares the exact command
 > line, waits for the human to report the output, and interprets it. Human-reported output is
 > the authoritative evidence. Never claim to have run a host-side command, and never fabricate
@@ -84,14 +84,13 @@ When a result contradicts the expectation, report the contradiction before expla
 ## Reading a green result correctly
 
 - **Python suite:** `tests/conftest.py` prints a `[TIER] sandbox:` or `[TIER] full:` line
-  beside the pytest summary. `[TIER] sandbox:` means the environment is torch-free and the
-  torch-gated tests never executed. Read that line and the skip count before treating green as
-  a pass. Provision with `make worktree-<name> TIER=full` for training or GPU work.
-- **Rust gate:** `[SKIP]` lines in the cross-language contract tests mean a dependency or the
-  parent tree was absent. The exit code is still 0. Read the output.
-- **`make quality`:** the rust gate needs a `python3` on `PATH` that can import numpy and gguf.
-  `PATH="$PWD/.venv/bin:$PATH" make quality` supplies one.
-- **Exit code alone is never sufficient** for any of the three.
+  beside the pytest summary. `[TIER] sandbox:` means the environment is torch-free, so the
+  hardware tier cannot run there and a green run says nothing about the GPU. Read that line
+  and the skip count before treating green as a pass. Provision with
+  `make worktree-<name> TIER=full` for GPU work.
+- **`make quality`:** a `[SKIP]` line marks a step that did not run (in a sandbox,
+  `uv lock --check` is always one), and the exit code is still 0. Read the output.
+- **Exit code alone is never sufficient** for either.
 
 ## Common host-side checks
 

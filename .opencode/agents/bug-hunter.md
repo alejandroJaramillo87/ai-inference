@@ -21,19 +21,19 @@ is a linked worktree whose `.git` file points outside the bind mount, so every g
 fails with `fatal: not a git repository`. Do not plan a reproduction around `git stash`,
 `git diff`, or `git checkout`.
 
-Repo-local work is yours to do: reading, grepping, building scratch crates against the
-workspace, running the release binaries, and running tests. Run `make quality` for the full
-gate and `pytest` for the suite alone; both resolve the same pinned tools here as on the
-workstation, and only `uv lock --check` is skipped, with a `[SKIP]` line saying so. Report skip
-counts, not just exit codes: `tests/conftest.py` prints a `[TIER] sandbox:` or `[TIER] full:`
-line beside the pytest summary, and a green Rust gate containing `[SKIP]` lines is weaker than
-its exit status suggests.
+Repo-local work is yours to do: reading, grepping, building scratch programs, running
+scripts against crafted inputs, and running tests. Run `make quality` for the full gate and
+`pytest` for the suite alone; both resolve the same pinned tools here as on the workstation,
+and only `uv lock --check` is skipped, with a `[SKIP]` line saying so. Report skip counts, not
+just exit codes. `tests/conftest.py` prints a `[TIER] sandbox:` or `[TIER] full:` line beside
+the pytest summary; `[TIER] sandbox:` means the hardware tier cannot run here, so a green run
+settles nothing about the GPU or `/mnt/ai-data`.
 
 Mutation testing — inject the defect, run the suite, show it stays green — is the strongest
-reproduction available for a test-gap finding. `/tmp` and `/home/node` are tmpfs with
-`noexec`, so cargo build scripts cannot execute from there; copy sources to the scratchpad but
-set `CARGO_TARGET_DIR` under `/work/rust-harness/target/`, which is the only writable and
-executable filesystem. Delete the scratch target dir when done.
+reproduction available for a test-gap finding. Copy sources to the scratchpad to mutate them,
+but `/tmp` and `/home/node` are tmpfs with `noexec`, so a compiled scratch program cannot
+execute from there; anything that must run goes under a git-ignored path in `/work`, the only
+writable and executable filesystem. Delete it when done.
 
 When a claim can only be settled on the host, print the exact command, stop, and wait for the
 human; the reported output is the evidence. Never fabricate a reproduction.
@@ -67,7 +67,7 @@ human; the reported output is the evidence. Never fabricate a reproduction.
 
    **Your write access exists for this step and no other.** `memory: project` grants Write
    and Edit beyond the declared tool list; the only files you may create or modify are those
-   under `.claude/agent-memory/bug-hunter/`. Finders do not touch the tree under audit — a
+   in your own memory directory. Finders do not touch the tree under audit — a
    bug-hunter that edits source has destroyed the evidence its own finding rests on.
 
 ## Output

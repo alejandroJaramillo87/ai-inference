@@ -12,11 +12,9 @@ Audit the documentation under `$ARGUMENTS` against the actual source of truth:
 
 - `docker-compose.inference.yaml` — the default stack (llama-cpu, llama-gpu, vllm-gpu,
   open-webui). It declares no compose profiles.
-- `docker-compose.agents.yaml`, `docker-compose.interp.yaml`,
-  `docker-compose.rust-harness.yaml`, `docker-compose.training.yaml` — the four additional
-  stacks. Docs under `docs/training/`, `docs/interp/`, and `docs/sandbox/` are
-  governed by these, **not** by the root compose file; auditing them against the root file
-  alone checks the wrong source.
+- `docker-compose.agents.yaml` — the agent sandbox. Docs under `docs/sandbox/` are governed
+  by this file, **not** by the inference compose file; auditing them against the inference
+  file alone checks the wrong source.
 - `docker/*/Dockerfile*`, and `Makefile` for any documented target.
 
 Check every factual claim in those docs — service names, external/internal ports, image

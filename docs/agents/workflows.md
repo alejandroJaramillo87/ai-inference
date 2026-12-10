@@ -103,14 +103,13 @@ to the inference stack, and the host-wide `docker system prune -f` lives in the 
 
 ```bash
 make worktree-mytask           # create ../ai-experiments-mytask on branch task/mytask
-make worktree-mytask TIER=full # ... with the full environment (torch, training, GPU)
+make worktree-mytask TIER=full # ... with the full environment (torch, GPU)
 make worktree-ls               # list worktrees
 make worktree-clean mytask     # remove when merged
 ```
 
 A new worktree starts from the current `HEAD` commit. Uncommitted changes in the current
-worktree do not reach it, so commit or stash before creating one. With `TIER=full` this
-mistake stays invisible until after a multi-minute `flash-attn` build, and then presents
+worktree do not reach it, so commit or stash before creating one. Skipping that step presents
 as a test suite failing against code that appears fixed.
 
 Creating a worktree provisions its `.venv` automatically. `TIER` selects how much:
@@ -118,25 +117,21 @@ Creating a worktree provisions its `.venv` automatically. `TIER` selects how muc
 | `TIER` | Sync command | Use for |
 |--------|--------------|---------|
 | `sandbox` (default) | `uv sync --frozen --only-group dev --only-group sandbox` | Agent sessions and non-GPU work. Torch-free, provisions in seconds. |
-| `full` | `uv sync --frozen --all-groups --all-extras` | The full test suite, training, and GPU work. Matches `make install`. |
+| `full` | `uv sync --frozen --all-groups` | The hardware tier and GPU work. Matches `make install`. |
 
 The `sandbox` tier runs `make quality` and the non-GPU `make test` suite without a manual
-sync. It does not install torch, so the torch-gated tests skip rather than fail;
-`tests/conftest.py` prints `[TIER] sandbox:` or `[TIER] full:` beside the pytest summary,
-and [../testing/test-suite.md](../testing/test-suite.md) says how to read it.
-
-The `full` tier compiles CUDA extensions (`flash-attn` builds from an sdist against the
-cu130 torch pin), so expect several GB of disk and a long build. `MAX_JOBS` and
-`NVCC_THREADS` control build parallelism: `make worktree-mytask TIER=full MAX_JOBS=8`.
+sync. It does not install torch, so the hardware tier cannot run there; `tests/conftest.py`
+prints `[TIER] sandbox:` or `[TIER] full:` beside the pytest summary, and
+[../testing/test-suite.md](../testing/test-suite.md) says how to read it.
 
 An unrecognised `TIER` fails with a styled `[ERROR]` before the worktree is created.
 Provisioning itself is best-effort: if it cannot resolve (a stale `uv.lock`, no network, or
 `uv` absent), the target prints a `[WARN]` with the manual `make install` command and
 worktree creation still succeeds. A bare `uv sync` repairs a worktree environment safely:
-`[tool.uv] default-groups` in `pyproject.toml` names `dev`, `sandbox`, `interp` and
-`training`, so the reflexive command adds what is missing instead of removing the tiers it
+`[tool.uv] default-groups` in `pyproject.toml` names both groups, `dev` and `sandbox`, so
+the reflexive command provisions what `make install` does instead of removing a group it
 was not told about. It installs torch into a `sandbox` tier worktree, which is the one
-cost; `make install` is the fuller form, adding the `quant` extra.
+cost.
 
 Removal accepts the bare name, the `task/<name>` branch, a worktree path, `NAME=<name>`, or
 the suffix form `make worktree-clean-<name>`; all resolve to the same worktree. A bare

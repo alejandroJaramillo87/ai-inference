@@ -28,9 +28,9 @@ workstation. Only `uv lock --check` cannot run here, and the gate prints an expl
 line where it would have.
 
 Read every gate output for `[SKIP]` lines and skip counts. `tests/conftest.py` prints a
-`[TIER] sandbox:` or `[TIER] full:` line beside the pytest summary; a `[TIER] sandbox:` run is
-a torch-free partial run, and reporting it as a pass is exactly the kind of thing you exist to
-catch.
+`[TIER] sandbox:` or `[TIER] full:` line beside the pytest summary; `[TIER] sandbox:` means the
+hardware tier could not run, and a green sandbox run offered as evidence for a GPU or
+`/mnt/ai-data` claim is exactly the kind of thing you exist to catch.
 
 ## Protocol
 
