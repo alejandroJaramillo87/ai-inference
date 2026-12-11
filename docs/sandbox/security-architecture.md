@@ -56,7 +56,7 @@ For sandboxing the coding agents (OpenCode and Claude Code) rather than the infe
 AI model sandboxing provides security isolation for local AI workloads, protecting both the host system and sensitive data from potential threats in AI model execution. This architecture uses Docker containers as the primary sandboxing mechanism.
 
 The implementation consists of:
-- **CPU inference container** (`llama-cpu`) utilizing AMD Zen 5 optimization with zen5_optimizer hugepage support (16 cores, 96GB RAM)
+- **CPU inference container** (`llama-cpu`) utilizing AMD Zen 5 optimization with cpu_optimizer hugepage support (16 cores, 96GB RAM)
 - **GPU inference container** (`llama-gpu`) optimized for RTX 5090 with CUDA 13.0.2 and Blackwell architecture support
 - **vLLM GPU container** (`vllm-gpu`) for high-performance transformer model serving with vLLM 0.30.0
 - **Open WebUI container** providing a secure web interface for model interaction
@@ -370,7 +370,7 @@ Memory locking is handled via the `--mlock` flag in llama.cpp server configurati
 One dedicated CPU container leverages the 16-core AMD Ryzen 9950X:
 - **High-performance inference**: Container dedicated to single-model inference
 - **Resource allocation**: 16 cores (0-15) and 96GB RAM with cpuset pinning
-- **AMD optimization**: zen5_optimizer library and Zen 5 compiler flags for maximum performance
+- **AMD optimization**: cpu_optimizer library and Zen 5 compiler flags for maximum performance
 
 **Dual GPU Strategy**
 Two GPU containers optimize RTX 5090 utilization:
@@ -391,7 +391,7 @@ networks:
 Multi-stage Dockerfiles optimize local performance:
 - **Builder stage**: Compiles optimized binaries
 - **Runtime stage**: Minimal runtime environment with non-root users
-- **Hugepage optimization**: zen5_optimizer library for reduced TLB pressure
+- **Hugepage optimization**: cpu_optimizer library for reduced TLB pressure
 
 **Security for Local Use**
 Docker Compose implements security layers:
@@ -418,7 +418,7 @@ writes into the worktree. Container stdout is read with `make logs`.
 
 ### Docker Configuration Files
 
-- **docker/llama-cpu/Dockerfile.cpu**: AMD Zen 5 optimized CPU inference with zen5_optimizer hugepage support
+- **docker/llama-cpu/Dockerfile.cpu**: AMD Zen 5 optimized CPU inference with cpu_optimizer hugepage support
 - **docker/llama-gpu/Dockerfile.llama-gpu**: RTX 5090 optimized GPU inference with CUDA 13.0.2
 - **docker/vllm-gpu/Dockerfile.vllm-gpu**: vLLM 0.30.0 high-performance transformer serving
 - **docker-compose.inference.yaml**: Complete orchestration with security hardening

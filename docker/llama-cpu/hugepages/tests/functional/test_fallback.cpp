@@ -53,7 +53,7 @@ int main() {
     // Test 1: Normal allocation (baseline)
     PRINT_RUN("Test 1: Baseline allocation (should work)");
     {
-        const char* test_file = "/tmp/zen5_fallback_test1.dat";
+        const char* test_file = "/tmp/cpu_fallback_test1.dat";
         if (!create_test_file(test_file, LARGE_SIZE)) {
             tests_failed++;
         } else {
@@ -90,7 +90,7 @@ int main() {
     // Test 2: Allocation with limited virtual memory
     PRINT_RUN("Test 2: Limited virtual memory scenario");
     {
-        const char* test_file = "/tmp/zen5_fallback_test2.dat";
+        const char* test_file = "/tmp/cpu_fallback_test2.dat";
         if (!create_test_file(test_file, LARGE_SIZE)) {
             tests_failed++;
         } else {
@@ -124,9 +124,9 @@ int main() {
     {
         const int NUM_ALLOCS = 3;
         const char* filenames[NUM_ALLOCS] = {
-            "/tmp/zen5_fallback_test3a.dat",
-            "/tmp/zen5_fallback_test3b.dat",
-            "/tmp/zen5_fallback_test3c.dat"
+            "/tmp/cpu_fallback_test3a.dat",
+            "/tmp/cpu_fallback_test3b.dat",
+            "/tmp/cpu_fallback_test3c.dat"
         };
         void* addresses[NUM_ALLOCS] = {NULL, NULL, NULL};
         int fds[NUM_ALLOCS] = {-1, -1, -1};
@@ -192,7 +192,7 @@ int main() {
     // Test 4: Allocation after failed MAP_HUGETLB (simulated)
     PRINT_RUN("Test 4: Recovery after hugepage allocation failure");
     {
-        const char* test_file = "/tmp/zen5_fallback_test4.dat";
+        const char* test_file = "/tmp/cpu_fallback_test4.dat";
         if (!create_test_file(test_file, LARGE_SIZE)) {
             tests_failed++;
         } else {
@@ -244,7 +244,7 @@ int main() {
     PRINT_RUN("Test 5: Small allocation (no hugepage attempt)");
     {
         const size_t SMALL_SIZE = 512 * 1024 * 1024;  // 512 MB
-        const char* test_file = "/tmp/zen5_fallback_test5.dat";
+        const char* test_file = "/tmp/cpu_fallback_test5.dat";
 
         if (!create_test_file(test_file, SMALL_SIZE)) {
             tests_failed++;

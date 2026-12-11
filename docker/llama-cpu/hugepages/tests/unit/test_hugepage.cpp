@@ -82,9 +82,9 @@ void run_concurrent_test() {
 
     // Create test files
     const char* filenames[NUM_THREADS] = {
-        "/tmp/zen5_concurrent_1.dat",
-        "/tmp/zen5_concurrent_2.dat",
-        "/tmp/zen5_concurrent_3.dat"
+        "/tmp/cpu_concurrent_1.dat",
+        "/tmp/cpu_concurrent_2.dat",
+        "/tmp/cpu_concurrent_3.dat"
     };
 
     PRINT_RUN("Creating %d test files for concurrent access", NUM_THREADS);
@@ -187,7 +187,7 @@ int main() {
 
     // Create a temporary test file (1.5 GB to trigger hugepage logic)
     const size_t test_size = 1536 * 1024 * 1024; // 1.5 GB
-    const char* test_file = "/tmp/zen5_test_hugepage.dat";
+    const char* test_file = "/tmp/cpu_test_hugepage.dat";
 
     PRINT_RUN("Creating %.2f GB test file", test_size / (1024.0 * 1024.0 * 1024.0));
 
@@ -206,7 +206,7 @@ int main() {
     }
 
     // Write some test data
-    const char* test_data = "ZEN5_OPTIMIZER_TEST_PATTERN";
+    const char* test_data = "CPU_OPTIMIZER_TEST_PATTERN";
     if (write(fd, test_data, strlen(test_data)) != (ssize_t)strlen(test_data)) {
         PRINT_FAIL("Cannot write test data: %s", strerror(errno));
         close(fd);

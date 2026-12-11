@@ -96,7 +96,7 @@ Optimizations are applied to containers via:
    - Environment variables from .env file
 
 2. Explicit huge pages (`docker/llama-cpu/`)
-   - libzen5_optimizer.so uses MAP_HUGETLB for models larger than 1GB
+   - libcpu_optimizer.so uses MAP_HUGETLB for models larger than 1GB
    - No special filesystem or model copying required
    - Direct huge page allocation, not THP
 

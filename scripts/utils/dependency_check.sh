@@ -408,15 +408,15 @@ echo "Transparent Huge Pages: $THP_ENABLED"
 NUMA_NODES=$(lscpu | grep "NUMA node(s):" | awk '{print $3}')
 echo "NUMA Nodes: $NUMA_NODES"
 
-# Memory Allocator - Container Check (zen5_optimizer only)
+# Memory Allocator - Container Check (cpu_optimizer only)
 echo "Memory Allocator (CPU Container):"
 if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^llama-cpu$"; then
-    ZEN5_LOADED=$(docker exec llama-cpu cat /proc/1/maps 2>/dev/null | grep -c "libzen5_optimizer" || echo "0")
-    if [ "$ZEN5_LOADED" -gt 0 ]; then
-        print_ok "  zen5_optimizer: loaded (hugepage mmap interception)"
+    OPTIMIZER_LOADED=$(docker exec llama-cpu cat /proc/1/maps 2>/dev/null | grep -c "libcpu_optimizer" || echo "0")
+    if [ "$OPTIMIZER_LOADED" -gt 0 ]; then
+        print_ok "  cpu_optimizer: loaded (hugepage mmap interception)"
         ((PASS_COUNT++))
     else
-        print_error "  zen5_optimizer: not loaded"
+        print_error "  cpu_optimizer: not loaded"
         ((FAIL_COUNT++))
     fi
 else

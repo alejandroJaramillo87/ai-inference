@@ -131,6 +131,43 @@ class TestRetiredTable:
         for _lineno, old in found:
             assert mod.RETIRED[old][0] == getattr(mod, replacement)
 
+    @pytest.mark.parametrize(
+        ("text", "replacement"),
+        [
+            ("- MODEL_PATH=${LLAMA_ZEN5_MODEL}", "LLAMA_CPU_MODEL"),
+            (
+                'export LD_PRELOAD="/app/libzen5_optimizer.so"',
+                "/app/libcpu_optimizer.so",
+            ),
+            ("cp build/libzen5_optimizer.so /tmp/", "build/libcpu_optimizer.so"),
+            ("`libzen5_optimizer.so` intercepts mmap()", "libcpu_optimizer.so"),
+            ('message(STATUS "zen5_optimizer Configuration")', "cpu_optimizer"),
+            ("add_library(zen5_optimizer SHARED ...)", "cpu_optimizer"),
+            ("SOURCES = src/zen5_optimizer.cpp", "src/cpu_optimizer.cpp"),
+            (
+                "see docker/llama-cpu/hugepages/src/zen5_optimizer.cpp",
+                "docker/llama-cpu/hugepages/src/cpu_optimizer.cpp",
+            ),
+            ('fprintf(stderr, "[%s]", ZEN5_OPTIMIZER_NAME);', "CPU_OPTIMIZER_NAME"),
+            ("grep -q zen5-optimizer container.log", "cpu-optimizer"),
+            ("using namespace zen5_turbo;", "cpu_optimizer"),
+            # The hardware keeps its name: the compiler target, the
+            # microarchitecture in prose, and a test that detects it.
+            ("-march=znver5 -mtune=znver5", None),
+            ("tuned for AMD Zen 5 (Ryzen 9000)", None),
+            ("def test_zen5_avx512_flags_visible(self):", None),
+            ("bool detect_amd_zen5() {", None),
+        ],
+    )
+    def test_the_cpu_rename_rows_fire_on_an_old_name(self, mod, text, replacement):
+        """Each identifier the ZEN5-to-CPU rename retired is a hit; hardware names are not."""
+        found = mod.find_retired(
+            text, {old: mod.pattern_for(old) for old in mod.RETIRED}
+        )
+        assert bool(found) is (replacement is not None), (text, found)
+        for _lineno, old in found:
+            assert mod.RETIRED[old][0] == replacement
+
 
 class TestFindRetired:
     def test_reports_the_line_the_use_sits_on(self, mod):

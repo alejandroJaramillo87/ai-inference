@@ -488,14 +488,14 @@ While explicit depends_on is commented out, services implement:
 ```yaml
 environment:
   - SERVER_PORT=8001
-  - MODEL_PATH=${LLAMA_CPU_MODEL:-${LLAMA_ZEN5_MODEL}}
+  - MODEL_PATH=${LLAMA_CPU_MODEL}
   - THREADS=${THREADS:-16}
   - THREADS_BATCH=${THREADS_BATCH:-16}
 ```
 
 **Configuration Management:**
 - **Port specification**: Explicit port configuration for clarity
-- **Model path variable**: External configuration via .env file with LLAMA_ZEN5_MODEL fallback
+- **Model path variable**: External configuration via .env file (LLAMA_CPU_MODEL)
 - **Thread optimization**: Matches physical core allocation (16 cores)
 - **Batch processing**: Optimized for CPU architecture
 
@@ -519,7 +519,7 @@ environment:
 **Environment Variable Usage**
 ```yaml
 # llama-cpu
-MODEL_PATH=${LLAMA_CPU_MODEL:-${LLAMA_ZEN5_MODEL}}
+MODEL_PATH=${LLAMA_CPU_MODEL}
 
 # llama-gpu
 MODEL_PATH=${LLAMA_GPU_MODEL}
@@ -530,7 +530,6 @@ MODEL_PATH=${VLLM_GPU_MODEL}
 
 **Path Strategy:**
 - **External configuration**: .env file contains actual paths
-- **Fallback support**: llama-cpu uses LLAMA_ZEN5_MODEL if LLAMA_CPU_MODEL unset
 - **Deployment flexibility**: Easy model switching without compose changes
 - **Security**: Paths validated by containers at startup
 - **Consistency**: Standardized MODEL_PATH variable across services

@@ -48,7 +48,7 @@ class TestLooksLikePath:
         [
             ("nvidia/cuda:13.0.2-cudnn-devel-ubuntu24.04", "container image tag"),
             ("ghcr.io/astral-sh/uv:0.11.28", "registry reference"),
-            ("LD_PRELOAD=/app/libzen5_optimizer.so", "assignment, not a path"),
+            ("LD_PRELOAD=/app/libcpu_optimizer.so", "assignment, not a path"),
             ("/mnt/ai-data/models/", "host path outside the repo"),
             ("~/.claude/CLAUDE.md", "home-relative host path"),
             ("../../docs/", "relative to something stated in prose"),

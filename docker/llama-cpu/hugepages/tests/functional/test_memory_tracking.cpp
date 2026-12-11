@@ -61,7 +61,7 @@ int main() {
     // Test 1: Track single allocation and deallocation
     PRINT_RUN("Test 1: Single allocation tracking");
     {
-        const char* test_file = "/tmp/zen5_tracking_test1.dat";
+        const char* test_file = "/tmp/cpu_tracking_test1.dat";
         if (!create_test_file(test_file, LARGE_SIZE)) {
             return 1;
         }
@@ -117,10 +117,10 @@ int main() {
         std::vector<Allocation> allocations;
 
         const char* filenames[NUM_ALLOCS] = {
-            "/tmp/zen5_tracking_test2a.dat",
-            "/tmp/zen5_tracking_test2b.dat",
-            "/tmp/zen5_tracking_test2c.dat",
-            "/tmp/zen5_tracking_test2d.dat"
+            "/tmp/cpu_tracking_test2a.dat",
+            "/tmp/cpu_tracking_test2b.dat",
+            "/tmp/cpu_tracking_test2c.dat",
+            "/tmp/cpu_tracking_test2d.dat"
         };
 
         // Create and map multiple files
@@ -219,10 +219,10 @@ int main() {
         };
 
         MixedAlloc mixed_allocs[] = {
-            {"/tmp/zen5_tracking_mixed1.dat", LARGE_SIZE, NULL, -1},   // Should track
-            {"/tmp/zen5_tracking_mixed2.dat", SMALL_SIZE, NULL, -1},   // Should not track
-            {"/tmp/zen5_tracking_mixed3.dat", LARGE_SIZE, NULL, -1},   // Should track
-            {"/tmp/zen5_tracking_mixed4.dat", MEDIUM_SIZE, NULL, -1},  // Should not track
+            {"/tmp/cpu_tracking_mixed1.dat", LARGE_SIZE, NULL, -1},   // Should track
+            {"/tmp/cpu_tracking_mixed2.dat", SMALL_SIZE, NULL, -1},   // Should not track
+            {"/tmp/cpu_tracking_mixed3.dat", LARGE_SIZE, NULL, -1},   // Should track
+            {"/tmp/cpu_tracking_mixed4.dat", MEDIUM_SIZE, NULL, -1},  // Should not track
         };
 
         int num_mixed = sizeof(mixed_allocs) / sizeof(mixed_allocs[0]);
@@ -309,7 +309,7 @@ int main() {
     // Test 4: Verify cleanup at exit (simulated)
     PRINT_RUN("Test 4: Cleanup at exit simulation");
     {
-        const char* test_file = "/tmp/zen5_tracking_cleanup.dat";
+        const char* test_file = "/tmp/cpu_tracking_cleanup.dat";
         if (!create_test_file(test_file, LARGE_SIZE)) {
             return 1;
         }
@@ -346,7 +346,7 @@ int main() {
     // Test 5: Tracking survives fork (optional advanced test)
     PRINT_RUN("Test 5: Tracking across process boundaries");
     {
-        const char* test_file = "/tmp/zen5_tracking_fork.dat";
+        const char* test_file = "/tmp/cpu_tracking_fork.dat";
         if (!create_test_file(test_file, LARGE_SIZE)) {
             return 1;
         }

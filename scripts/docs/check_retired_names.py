@@ -75,8 +75,8 @@ RETIRED: dict[str, tuple[str, str]] = {
         "the same move; see hugepages/README.md above",
     ),
     "hugepages/src/zen5_optimizer.cpp": (
-        "docker/llama-cpu/hugepages/src/zen5_optimizer.cpp",
-        "the same move; see hugepages/README.md above",
+        "docker/llama-cpu/hugepages/src/cpu_optimizer.cpp",
+        "the same move, and since renamed with the library; see the CPU rename rows below",
     ),
     "hugepages/src/cpu_validator.cpp": (
         "docker/llama-cpu/hugepages/src/cpu_validator.cpp",
@@ -101,6 +101,61 @@ RETIRED: dict[str, tuple[str, str]] = {
     "hugepages/tests/run_tests.sh": (
         "docker/llama-cpu/hugepages/tests/run_tests.sh",
         "the same move; see hugepages/README.md above",
+    ),
+    # The llama-cpu model variable and the hugepages library were named for the
+    # CPU generation and renamed for the service on 2026-12-11. The library's own
+    # check accepts any AVX-512 CPU, so "zen5" overstated what it requires.
+    # Compose no longer falls back to the old variable: a local env file that
+    # sets only LLAMA_ZEN5_MODEL leaves llama-cpu without a model. Names that
+    # describe the hardware stay -- -march=znver5, "Zen 5" in prose, and the
+    # tests that detect the microarchitecture -- so every key here is one of the
+    # library's own identifiers, never the bare word.
+    "LLAMA_ZEN5_MODEL": (
+        "LLAMA_CPU_MODEL",
+        "the llama-cpu model variable, renamed for the service; compose has no fallback to the old name, so rename it in the local env file as well",
+    ),
+    "libzen5_optimizer.so": (
+        "libcpu_optimizer.so",
+        "the hugepages LD_PRELOAD library, renamed for the service; rebuild the llama-cpu image so /app holds the new file",
+    ),
+    # The two path spellings the bare key cannot see, because the leading guard
+    # refuses a preceding `/`: the runtime path LD_PRELOAD names, and the build
+    # output the Dockerfile and build.sh copy.
+    "/app/libzen5_optimizer.so": (
+        "/app/libcpu_optimizer.so",
+        "the library's path inside the llama-cpu image; rebuild the image so it exists",
+    ),
+    "build/libzen5_optimizer.so": (
+        "build/libcpu_optimizer.so",
+        "the library's build output, renamed with the CMake target",
+    ),
+    "zen5_optimizer": (
+        "cpu_optimizer",
+        "the hugepages library's name, CMake target and Dockerfile build directory, renamed with the shared object",
+    ),
+    "src/zen5_optimizer.cpp": (
+        "src/cpu_optimizer.cpp",
+        "the library's LD_PRELOAD entry point, renamed with the library",
+    ),
+    "docker/llama-cpu/hugepages/src/zen5_optimizer.cpp": (
+        "docker/llama-cpu/hugepages/src/cpu_optimizer.cpp",
+        "the library's LD_PRELOAD entry point, renamed with the library",
+    ),
+    "ZEN5_OPTIMIZER_NAME": (
+        "CPU_OPTIMIZER_NAME",
+        "the library's name macro in src/config.h, renamed with the library",
+    ),
+    "ZEN5_OPTIMIZER_VERSION": (
+        "CPU_OPTIMIZER_VERSION",
+        "the library's version macro in src/config.h, renamed with the library",
+    ),
+    "zen5-optimizer": (
+        "cpu-optimizer",
+        "the library's log prefix; a grep of the container log for the old prefix now finds nothing",
+    ),
+    "zen5_turbo": (
+        "cpu_optimizer",
+        "the library's C++ namespace, renamed with the library",
     ),
     # docs/verification/ grew a folder per tier on 2026-09-18, so that a human
     # scanning it saw categories rather than a dozen loose files. The tier

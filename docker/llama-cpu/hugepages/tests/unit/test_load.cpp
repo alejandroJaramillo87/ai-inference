@@ -1,7 +1,7 @@
 /*
  * test_load.cpp
  *
- * Test that the zen5_optimizer library loads correctly.
+ * Test that the cpu_optimizer library loads correctly.
  */
 
 #include <dlfcn.h>
@@ -11,15 +11,15 @@
 
 int main() {
     PRINT_TEST("Library loading");
-    PRINT_RUN("Attempting to load libzen5_optimizer.so");
+    PRINT_RUN("Attempting to load libcpu_optimizer.so");
     printf("\n");
 
     // Try to load the library
     // When test binary is in build dir, library is in same dir
-    void* handle = dlopen("./libzen5_optimizer.so", RTLD_NOW);
+    void* handle = dlopen("./libcpu_optimizer.so", RTLD_NOW);
     if (!handle) {
         // Try alternate path if running from tests directory
-        handle = dlopen("../build/libzen5_optimizer.so", RTLD_NOW);
+        handle = dlopen("../build/libcpu_optimizer.so", RTLD_NOW);
     }
 
     if (!handle) {

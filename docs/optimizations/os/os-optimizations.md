@@ -88,7 +88,7 @@ echo "vm.nr_hugepages_mempolicy=80" | sudo tee -a /etc/sysctl.conf
 ```
 
 **Container Integration:**
-- `libzen5_optimizer.so` intercepts mmap() calls for files >= 1GB
+- `libcpu_optimizer.so` intercepts mmap() calls for files >= 1GB
 - Allocates anonymous 1GB hugepages via `MAP_HUGETLB | MAP_HUGE_1GB`
 - Falls back to regular pages if allocation fails
 
@@ -113,19 +113,19 @@ Tested jemalloc as an alternative to glibc malloc. Results showed performance de
 **Configuration Tested:**
 ```bash
 export MALLOC_CONF="narenas:8,dirty_decay_ms:10000,muzzy_decay_ms:10000,background_thread:true"
-export LD_PRELOAD="/usr/lib/x86_64-linux-gnu/libjemalloc.so.2:/app/libzen5_optimizer.so"
+export LD_PRELOAD="/usr/lib/x86_64-linux-gnu/libjemalloc.so.2:/app/libcpu_optimizer.so"
 ```
 
 **Why jemalloc Did Not Help:**
 - The `background_thread:true` setting competes with inference threads for CPU resources
 - Decay timers add latency variance that hurts single-request performance
 - llama.cpp's allocation pattern (large model load, then steady-state inference) doesn't benefit from jemalloc's server-oriented optimizations
-- The zen5_optimizer already handles the critical large allocations via hugepages
+- The cpu_optimizer already handles the critical large allocations via hugepages
 
 **Current Configuration:**
 ```bash
-# Only zen5_optimizer for hugepage mmap() interception
-export LD_PRELOAD="/app/libzen5_optimizer.so"
+# Only cpu_optimizer for hugepage mmap() interception
+export LD_PRELOAD="/app/libcpu_optimizer.so"
 ```
 
 **Recommendation:**

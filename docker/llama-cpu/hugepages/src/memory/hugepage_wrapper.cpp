@@ -29,7 +29,7 @@
 #define MAP_HUGE_1GB (30 << MAP_HUGE_SHIFT)
 #endif
 
-namespace zen5_turbo {
+namespace cpu_optimizer {
 
 // 1GB hugepage size for alignment
 const size_t HUGEPAGE_1GB = 1ULL * 1024 * 1024 * 1024;
@@ -62,7 +62,7 @@ static void init_functions() {
         real_mmap = (mmap_fn)dlsym(RTLD_NEXT, "mmap");
         if (!real_mmap) {
             fprintf(stderr, "[%s] ERROR: Failed to find real mmap: %s\n",
-                    ZEN5_OPTIMIZER_NAME, dlerror());
+                    CPU_OPTIMIZER_NAME, dlerror());
             exit(1);
         }
     }
@@ -70,7 +70,7 @@ static void init_functions() {
         real_munmap = (munmap_fn)dlsym(RTLD_NEXT, "munmap");
         if (!real_munmap) {
             fprintf(stderr, "[%s] ERROR: Failed to find real munmap: %s\n",
-                    ZEN5_OPTIMIZER_NAME, dlerror());
+                    CPU_OPTIMIZER_NAME, dlerror());
             exit(1);
         }
     }
@@ -122,11 +122,11 @@ void cleanup_hugepage_allocations() {
     }
 }
 
-} // namespace zen5_turbo
+} // namespace cpu_optimizer
 
 // Our intercepted mmap function - must be extern "C" for LD_PRELOAD
 extern "C" void* mmap(void* addr, size_t length, int prot, int flags, int fd, off_t offset) {
-    using namespace zen5_turbo;
+    using namespace cpu_optimizer;
 
     init_functions();
 
@@ -166,7 +166,7 @@ extern "C" void* mmap(void* addr, size_t length, int prot, int flags, int fd, of
 
                 if (huge_mem == MAP_FAILED) {
                     fprintf(stderr, "[%s] ERROR: Anonymous mmap failed: %s\n",
-                            ZEN5_OPTIMIZER_NAME, strerror(errno));
+                            CPU_OPTIMIZER_NAME, strerror(errno));
                     return MAP_FAILED;
                 }
             } else {
@@ -186,14 +186,14 @@ extern "C" void* mmap(void* addr, size_t length, int prot, int flags, int fd, of
 
                 if (bytes_read < 0) {
                     fprintf(stderr, "[%s] ERROR: Failed to read file: %s\n",
-                            ZEN5_OPTIMIZER_NAME, strerror(errno));
+                            CPU_OPTIMIZER_NAME, strerror(errno));
                     real_munmap(huge_mem, alloc_size);
                     return MAP_FAILED;
                 }
 
                 if (bytes_read == 0) {
                     fprintf(stderr, "[%s] ERROR: Unexpected EOF at offset %zu\n",
-                            ZEN5_OPTIMIZER_NAME, total_read);
+                            CPU_OPTIMIZER_NAME, total_read);
                     real_munmap(huge_mem, alloc_size);
                     return MAP_FAILED;
                 }
@@ -233,7 +233,7 @@ extern "C" void* mmap(void* addr, size_t length, int prot, int flags, int fd, of
 
 // Check if address is one of our tracked allocations (without removing it)
 static bool is_tracked_allocation(void* addr) {
-    using namespace zen5_turbo;
+    using namespace cpu_optimizer;
     HugePageAllocation* curr = allocations;
     while (curr) {
         if (curr->addr == addr) {
@@ -246,7 +246,7 @@ static bool is_tracked_allocation(void* addr) {
 
 // Our intercepted munmap function
 extern "C" int munmap(void* addr, size_t length) {
-    using namespace zen5_turbo;
+    using namespace cpu_optimizer;
 
     init_functions();
 
