@@ -21,7 +21,7 @@ Generated from each module's docstring; see [../README.md](../README.md).
 | File | Tests | Covers |
 |------|-------|--------|
 | `test_inference_compose.py` | 1 | The vllm-gpu service's tmpfs mounts, held to what its JIT compilers need. |
-| `test_make_services.py` | 11 | `make up <service>` and `make status`, held to one GPU service at a time. |
+| `test_make_services.py` | 20 | `make up <service>`, `make down` and `make status`, held to one GPU service at a time. |
 | `test_vllm_image_pins.py` | 3 | The vllm-gpu image pins every package its serving contract depends on. |
 
 <!-- inventory:tests:end -->

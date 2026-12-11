@@ -54,7 +54,7 @@ The docker-compose.inference.yaml implements a multi-service AI inference platfo
 **Key Security Features:**
 - **Service isolation**: Each AI model runs in its own security-hardened container
 - **Resource constraints**: Hard limits on CPU, memory, and GPU resources prevent DoS
-- **Network segmentation**: Custom bridge network with controlled communication paths
+- **Network segmentation**: A custom bridge network of its own, apart from the default bridge
 - **Filesystem immutability**: Read-only root filesystems prevent runtime tampering
 - **Capability stripping**: All unnecessary Linux capabilities removed from containers
 - **Privilege prevention**: No privilege escalation possible within containers
@@ -66,8 +66,10 @@ The docker-compose.inference.yaml implements a multi-service AI inference platfo
 The file declares no compose profiles. `make up <service>` starts the services it names
 and refuses to start the two GPU services together, or one while the other is running:
 vllm-gpu reserves 85% of the card by default (`GPU_MEMORY_UTILIZATION` in its
-entrypoint), so it cannot start beside a loaded llama-gpu. A bare `docker compose -f
-docker-compose.inference.yaml up -d` still starts all three.
+entrypoint), so it cannot start beside a loaded llama-gpu. `make down <service>` stops and
+removes one service; a bare `make down` removes the whole stack, along with containers of
+services no longer in the file. A bare `docker compose -f docker-compose.inference.yaml up
+-d` still starts all three.
 
 ## Service Architecture
 
@@ -296,18 +298,10 @@ ports:
 
 ### Service Discovery
 
-**Internal DNS Resolution**
-Services communicate using container names:
-```yaml
-environment:
-  - 'OPENAI_API_BASE_URL=http://llama-gpu:8002/v1'
-```
-
-**Communication Patterns:**
-- **Service names**: Containers resolve via Docker's internal DNS
-- **Direct routing**: No external DNS dependency
-- **Port consistency**: Internal ports match service configuration
-- **API compatibility**: OpenAI-compatible endpoints for standardization
+No service calls another, so none is configured with another's address. Each serves an
+OpenAI-compatible API, and a client on the host calls it on its published loopback port
+(8001, 8002 or 8003). Docker's internal DNS would resolve the service names on
+`ai-network`, but nothing in the stack uses it.
 
 ## Volume Security
 
@@ -549,7 +543,7 @@ The docker-compose.inference.yaml implements security through:
 
 1. **Process Isolation**: Each service runs in isolated container namespace
 2. **Resource Limits**: CPU, memory, and GPU resources strictly controlled
-3. **Network Segmentation**: Custom bridge network with controlled communication
+3. **Network Segmentation**: A custom bridge network of its own, apart from the default bridge
 4. **Filesystem Security**: Read-only roots with selective write mounts
 5. **Capability Management**: Minimal capabilities with explicit dropping
 6. **Health Monitoring**: Automatic detection and recovery from failures
@@ -560,7 +554,7 @@ The docker-compose.inference.yaml implements security through:
 - **Dockerfiles**: Provide build-time security configuration
 - **Environment variables**: Enable runtime configuration without rebuilds
 - **Volume mounts**: Separate code and models; nothing writable in the worktree
-- **Network policies**: Control inter-service communication
+- **Network**: One bridge network for the stack, with ports published on loopback only
 - **Health endpoints**: Enable orchestration and monitoring
 
 **Security Validation:**

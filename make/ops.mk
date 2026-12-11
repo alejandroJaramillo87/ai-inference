@@ -6,16 +6,17 @@
 # Each service's health endpoint, as service:port:path.
 HEALTH_ENDPOINTS := llama-cpu:8001:/v1/health llama-gpu:8002:/v1/health vllm-gpu:8003:/health
 
-# Services start one at a time (make up <service>), so one with no container is
-# [SKIP], not a failure. `ps --services` without --status lists restarting
-# containers too, so a crash loop still reads [DOWN]. The probe is curl -f, as in
-# the compose healthchecks: llama.cpp answers 503 while the model loads.
+# Services start one at a time (make up <service>), and make down <service> removes
+# the container, so a service with no container is [SKIP], not a failure. --all
+# lists exited and created containers too, so a service that failed to start, or
+# is in a crash loop, reads [DOWN]. The probe is curl -f, as in the compose
+# healthchecks: llama.cpp answers 503 while the model loads.
 status: ## Show status of all services
 	@echo "$(CYAN)Service Status:$(RESET)"
 	docker compose -f $(INFER_COMPOSE) ps
 	@echo ""
 	@echo "$(CYAN)Health Check Summary:$(RESET)"
-	@up=$$(docker compose -f $(INFER_COMPOSE) ps --services 2>/dev/null); \
+	@up=$$(docker compose -f $(INFER_COMPOSE) ps --all --services 2>/dev/null); \
 	for e in $(HEALTH_ENDPOINTS); do \
 		svc=$${e%%:*}; port=$${e#*:}; port=$${port%%:*}; path=$${e##*:}; \
 		if ! printf '%s\n' "$$up" | grep -qx "$$svc"; then \

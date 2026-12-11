@@ -26,7 +26,8 @@ that builds from it.
 stack; `make prune` is host-wide and destructive.
 
 **Only one GPU consumer runs at a time.** `llama-gpu` and `vllm-gpu` contend for the same
-card.
+card. `make up` refuses to start one while the other is running; `make down <service>`
+stops one.
 
 ## Entry points
 

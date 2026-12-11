@@ -99,7 +99,7 @@ When a result contradicts the expectation, report the contradiction before expla
 make quality-full               # gate, suite and hardware smoke tier; a GPU consumer
 make status                     # service health
 make up <service>               # start llama-cpu, llama-gpu or vllm-gpu
-make down                       # stop every service
+make down [service]             # stop every service, or only the one named
 nvidia-smi                      # GPU state
 ```
 

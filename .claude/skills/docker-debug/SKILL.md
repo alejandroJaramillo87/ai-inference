@@ -25,7 +25,8 @@ listens on (`127.0.0.1:<port>:<port>`).
 
 Each service starts by name: `make up llama-cpu`, `make up llama-gpu` or `make up vllm-gpu`.
 The two GPU services never run together: `make up` refuses to start one while the other is
-running.
+running, and `make down <service>` stops and removes one. `make restart` restarts only the
+running services, so it cannot bring a stopped GPU service back beside the other.
 
 Start with `make status` for the compose-level health summary, which reports a service with
 no container as `[SKIP]`, and `make health` for each service's reply and HTTP status.

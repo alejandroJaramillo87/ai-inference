@@ -337,7 +337,7 @@ Memory locking is handled via the `--mlock` flag in llama.cpp server configurati
 
 **Network Access Restrictions**
 - Localhost-only port binding prevents external access to every service
-- Custom bridge networking for controlled inter-service communication
+- A custom bridge network for the stack; no service calls another over it
 - Outbound access is not restricted: the bridge network uses `internal: false` so
   containers can reach the internet (required for image and model pulls). Set
   `internal: true` only if outbound egress must be blocked.
@@ -412,6 +412,6 @@ writes into the worktree. Container stdout is read with `make logs`.
 
 - **Process isolation**: Non-root users, capability dropping, privilege restrictions
 - **Resource constraints**: CPU pinning, memory limits, tmpfs controls
-- **Network security**: Localhost binding, custom bridge networking, internal communication
+- **Network security**: Localhost binding, custom bridge networking
 - **File system security**: Read-only containers, selective volume mounts, log isolation
 - **Health monitoring**: Comprehensive health checks, automatic restarts, failure recovery

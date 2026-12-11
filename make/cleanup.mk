@@ -2,9 +2,10 @@
 
 .PHONY: clean prune rebuild reset
 
+# --remove-orphans also removes containers of services no longer in the compose file.
 clean: ## Stop the inference stack and remove its containers/networks/volumes (scoped to this stack)
 	@echo "$(CYAN)Cleaning up the inference stack (docker-compose.inference.yaml)...$(RESET)"
-	docker compose -f $(INFER_COMPOSE) down -v
+	docker compose -f $(INFER_COMPOSE) down -v --remove-orphans
 	@printf '[INFO] Scoped to docker-compose.inference.yaml. Host-wide sweep: make prune\n'
 	@echo "$(GREEN)Cleanup completed.$(RESET)"
 
