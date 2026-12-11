@@ -4,8 +4,9 @@ The recipes for running agent sessions side by side: the worktree lifecycle, the
 environment each worktree is provisioned with, and what to do when a target refuses. Where
 a session runs and what it can reach is the
 [Execution environment (agents)](../../AGENTS.md#execution-environment-agents) section of
-`AGENTS.md`, not this page. Every target below refuses with an `[ERROR]` line rather than
-failing silently.
+`AGENTS.md`, not this page. The refusals the targets make themselves (an unknown `TIER`, a
+stray directory, the worktree you stand in, uncommitted changes) print an `[ERROR]` line;
+a failure inside `git worktree add` surfaces as git's own message.
 
 ## Table of Contents
 

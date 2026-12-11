@@ -28,7 +28,7 @@ Claude Code applies it on top of the tracked file.
 
 - `settings.json` holds standing policy: every `deny`, every `ask`, the allows that
   describe how work is done in this repository regardless of who is doing it, and the
-  hook that runs `scripts/agents/guard.sh` before every tool call that can name a file.
+  hook that runs `scripts/agents/guard.sh` before every Bash, Read, Edit and Write call.
   Anything that should survive a worktree, or that anyone else should inherit, belongs
   here.
 - `settings.local.json` holds only what is specific to one checkout, such as an absolute

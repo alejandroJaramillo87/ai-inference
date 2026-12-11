@@ -95,7 +95,7 @@ def hook_commands(settings):
 def test_the_guard_hook_is_registered(settings):
     """guard.sh sees through the indirection the permission matcher cannot.
 
-    It runs on every tool whose input can name a file, so a narrowed matcher
+    It runs on every Bash, Read, Edit and Write call, so a narrowed matcher
     is a hole in the floor rather than a tidier rule.
     """
     assert ("PreToolUse", "Bash|Read|Edit|Write", GUARD) in hook_commands(settings)

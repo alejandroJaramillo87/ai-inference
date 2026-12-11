@@ -39,14 +39,15 @@ scripts/optimizations/copy_to_hugetlbfs
 *.gguf
 *.safetensors
 
-# Directories the removed agent sandbox (2026-12-11) wrote into a checkout: model
-# weights staged under /models/ and exported transcripts under /logs/. Nothing
-# writes them now, but a checkout that still holds them must not commit them, and
-# the inventory gate skips an anchored ignored directory instead of demanding a
-# README for it. Delete them when convenient. The leading slash confines each rule
-# to the root.
+# Directories the removed agent tooling (2026-12-11) wrote into a checkout: model
+# weights staged under /models/, exported transcripts under /logs/, and the token
+# usage ledger under /.agent-state/. Nothing writes them now, but a checkout that
+# still holds them must not commit them, and the inventory and retired-names gates
+# skip an anchored ignored directory rather than read it. Delete them when
+# convenient. The leading slash confines each rule to the root.
 /models/
 /logs/
+/.agent-state/
 
 # Claude Code per-session runtime state. The lock records a live sessionId, pid,
 # and acquisition time; it is regenerated every session and must never be

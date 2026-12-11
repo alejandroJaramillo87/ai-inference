@@ -3,8 +3,9 @@
 Tests for the agent tooling that remains: the tool-call guard in `scripts/agents/`, the
 permission policy and hooks in `.claude/settings.json`, and the Makefile worktree targets.
 Every module is a deterministic pytest suite run by `make test`, with no credentials, no
-network, and no LLM calls: each drives the real script, settings file or Makefile with a
-canned input and asserts on exit code and output.
+network, and no LLM calls. `test_guard.py` and `test_worktree_make.py` drive the real
+script and Makefile with canned inputs and assert on exit code and output;
+`test_settings.py` reads the settings file and asserts on its rules and hook.
 
 ## Test index
 

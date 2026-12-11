@@ -141,9 +141,13 @@ class TestRetiredTable:
             ("COPY docker/agents/proxy/squid.conf /etc/", "AGENT_TOOLING"),
             ("`Dockerfile.agents` pins the CLI versions", "AGENT_TOOLING"),
             ("the allowlist lives in `squid.conf`", "AGENT_TOOLING"),
-            ("the `.opencode/` mirror", "AGENT_TOOLING"),
-            (".opencode/plugin/guard.ts pipes its args here", "AGENT_TOOLING"),
-            (".opencode/commands/bench.md", "AGENT_TOOLING"),
+            # The OpenCode tree names both commits: its bench files left earlier.
+            ("the `.opencode/` mirror", "OPENCODE"),
+            (".opencode/plugin/guard.ts pipes its args here", "OPENCODE"),
+            (".opencode/commands/bench.md", "OPENCODE"),
+            # The OpenCode CLI the runners invoked.
+            ('opencode run --auto "verify the task"', "AGENT_TOOLING"),
+            ("make x AGENT=opencode", "AGENT_TOOLING"),
             ("`opencode.json` at the root", "AGENT_TOOLING"),
             # Each deleted script, bare, prefixed and as the ./ command.
             ("./scripts/agents/preflight-scan.sh .", "AGENT_TOOLING"),
@@ -151,10 +155,18 @@ class TestRetiredTable:
             ("| `gen_opencode_agents.py` | generator |", "AGENT_TOOLING"),
             ("see scripts/agents/role-acceptance.sh.", "AGENT_TOOLING"),
             ("./scripts/agents/check-agent-versions.sh", "AGENT_TOOLING"),
+            # A hook command and a test path: the file name fires after any `/`.
+            (
+                "$CLAUDE_PROJECT_DIR/scripts/agents/runpod-idle-check.sh",
+                "AGENT_TOOLING",
+            ),
+            ("tests/agents/planted_defect/window.py", "AGENT_TOOLING"),
+            ("| `drifted_doc.md` | doc-auditor fixture |", "AGENT_TOOLING"),
             # The deleted pages, prefixed and as a relative link.
             ("docs/sandbox/agent-sandbox.md", "AGENT_TOOLING"),
             ("[overview](docker_agents_overview.md)", "AGENT_TOOLING"),
             ("see docs/agents/tooling-parity.md", "AGENT_TOOLING"),
+            ("[guide](../docs/sandbox/agent-sandbox.md)", "AGENT_TOOLING"),
             # The make targets, one key each, and the sandbox variable.
             ("make agent-sandbox AGENT=claude NAME=x", "AGENT_TOOLING"),
             ("`make agent-sandbox-build`", "AGENT_TOOLING"),
@@ -162,6 +174,9 @@ class TestRetiredTable:
             ("`make agent-run PROMPT=x`", "AGENT_TOOLING"),
             ("make command-sync", "AGENT_TOOLING"),
             ("make agent-usage", "AGENT_TOOLING"),
+            ("`make`, `prune`, `agent-sandbox-clean`", "AGENT_TOOLING"),
+            ("AGENTS_COMPOSE ?= docker-compose.agents.yaml", "AGENT_TOOLING"),
+            ("AGENT_USAGE_STATE ?= .agent-state/usage.jsonl", "AGENT_TOOLING"),
             ("ifdef AI_SANDBOX", "AGENT_TOOLING"),
             ("AI_SANDBOX=1 make quality", "AGENT_TOOLING"),
             # The fragment rename.
@@ -180,6 +195,9 @@ class TestRetiredTable:
             (".claude/agents/skeptic.md", None),
             ("make/worktree.mk", None),
             ("make worktree-clean foo", None),
+            ("make worktree-clean-foo", None),
+            ("docs/agents/README.md", None),
+            (".claude/agent-memory/doc-auditor/MEMORY.md", None),
             ("docker-compose.inference.yaml", None),
             ("the agent sandbox was removed", None),
         ],
@@ -198,11 +216,10 @@ class TestRetiredTable:
             text, {old: mod.pattern_for(old) for old in mod.RETIRED}
         )
         assert bool(found) is (replacement is not None), (text, found)
-        expected = (
-            mod.AGENT_TOOLING_REPLACEMENT
-            if replacement == "AGENT_TOOLING"
-            else replacement
-        )
+        expected = {
+            "AGENT_TOOLING": mod.AGENT_TOOLING_REPLACEMENT,
+            "OPENCODE": mod.OPENCODE_REPLACEMENT,
+        }.get(replacement, replacement)
         for _lineno, old in found:
             assert mod.RETIRED[old][0] == expected, (text, old)
 
@@ -210,22 +227,30 @@ class TestRetiredTable:
         ("text", "replacement"),
         [
             ("- MODEL_PATH=${LLAMA_ZEN5_MODEL}", "LLAMA_CPU_MODEL"),
+            # Every spelling the old tree used, most of them after a `/`: the
+            # identifier keys refuse only a preceding word character.
+            ("# computed from LLAMA_CPU_MODEL/LLAMA_ZEN5_MODEL", "LLAMA_CPU_MODEL"),
+            ('export LD_PRELOAD="/app/libzen5_optimizer.so"', "libcpu_optimizer"),
             (
-                'export LD_PRELOAD="/app/libzen5_optimizer.so"',
-                "/app/libcpu_optimizer.so",
+                "cp build/libzen5_optimizer.so /tmp/libzen5_optimizer.so",
+                "libcpu_optimizer",
             ),
-            ("cp build/libzen5_optimizer.so /tmp/", "build/libcpu_optimizer.so"),
-            ("`libzen5_optimizer.so` intercepts mmap()", "libcpu_optimizer.so"),
+            ('echo "${PROJECT_ROOT}/build/libzen5_optimizer.so"', "libcpu_optimizer"),
+            ("`libzen5_optimizer.so` intercepts mmap()", "libcpu_optimizer"),
+            ('grep -c "libzen5_optimizer" /proc/1/maps', "libcpu_optimizer"),
             ('message(STATUS "zen5_optimizer Configuration")', "cpu_optimizer"),
             ("add_library(zen5_optimizer SHARED ...)", "cpu_optimizer"),
-            ("SOURCES = src/zen5_optimizer.cpp", "src/cpu_optimizer.cpp"),
-            (
-                "see docker/llama-cpu/hugepages/src/zen5_optimizer.cpp",
-                "docker/llama-cpu/hugepages/src/cpu_optimizer.cpp",
-            ),
+            ("SOURCES = $(SRC_DIR)/zen5_optimizer.cpp", "cpu_optimizer"),
+            ("COPY src/ /tmp/zen5_optimizer/src/", "cpu_optimizer"),
+            ("see docker/llama-cpu/hugepages/src/zen5_optimizer.cpp", "cpu_optimizer"),
             ('fprintf(stderr, "[%s]", ZEN5_OPTIMIZER_NAME);', "CPU_OPTIMIZER_NAME"),
+            ('#define LOG_PREFIX "[zen5-optimizer]"', "cpu-optimizer"),
             ("grep -q zen5-optimizer container.log", "cpu-optimizer"),
             ("using namespace zen5_turbo;", "cpu_optimizer"),
+            ("#ifndef ZEN5_TURBO_MODULE_NAME_H", "CPU_OPTIMIZER_MODULE_NAME_H"),
+            ("add_compile_options(${ZEN5_FLAGS})", "CPU_FLAGS"),
+            ("function(add_zen5_test test_name test_source)", "add_cpu_test"),
+            ('if [ "$ZEN5_LOADED" -gt 0 ]; then', "OPTIMIZER_LOADED"),
             # The hardware keeps its name: the compiler target, the
             # microarchitecture in prose, and a test that detects it.
             ("-march=znver5 -mtune=znver5", None),
@@ -242,6 +267,49 @@ class TestRetiredTable:
         assert bool(found) is (replacement is not None), (text, found)
         for _lineno, old in found:
             assert mod.RETIRED[old][0] == replacement
+
+
+class TestIdentifierKeys:
+    def test_every_identifier_key_is_a_retired_name(self, mod):
+        """An identifier key without a row would loosen nothing and hide a typo."""
+        assert not (mod.IDENTIFIER_KEYS - set(mod.RETIRED))
+
+    def test_an_identifier_fires_after_a_slash(self, mod):
+        assert mod.pattern_for("libzen5_optimizer").search("/app/libzen5_optimizer.so")
+
+    def test_an_identifier_still_refuses_a_word_character(self, mod):
+        assert not mod.pattern_for("zen5_optimizer").search("libzen5_optimizer.so")
+
+    def test_a_path_key_keeps_the_strict_guard(self, mod):
+        """A moved file must stop matching at its new path."""
+        moved = "docker/llama-cpu/hugepages/README.md"
+        assert not mod.pattern_for("hugepages/README.md").search(moved)
+
+
+class TestIterFiles:
+    def test_an_anchored_ignored_root_directory_is_not_scanned(self, mod, tmp_path):
+        """A transcript the removed tooling wrote quotes its names; nobody can commit it."""
+        (tmp_path / ".gitignore").write_text("/logs/\n/models/\n", encoding="utf-8")
+        for rel in ("logs/sessions/a.json", "models/notes.txt", "docs/kept.md"):
+            path = tmp_path / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("make agent-sandbox\n", encoding="utf-8")
+        found = [p.relative_to(tmp_path).as_posix() for p in mod.iter_files(tmp_path)]
+        assert found == ["docs/kept.md"]
+
+    @pytest.mark.parametrize(
+        "rule",
+        ["logs/", "/logs", "/log*/", "!/logs/", "/docs/logs/"],
+    )
+    def test_only_the_anchored_glob_free_directory_form_is_honoured(
+        self, mod, tmp_path, rule
+    ):
+        """A rule git would need its own matcher for is not guessed at."""
+        (tmp_path / ".gitignore").write_text(f"{rule}\n", encoding="utf-8")
+        path = tmp_path / "logs" / "a.md"
+        path.parent.mkdir()
+        path.write_text("text\n", encoding="utf-8")
+        assert mod.iter_files(tmp_path) == [path]
 
 
 class TestFindRetired:

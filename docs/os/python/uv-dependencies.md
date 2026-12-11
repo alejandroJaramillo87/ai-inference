@@ -179,8 +179,8 @@ of `/docker/llama-gpu/Dockerfile.llama-gpu`. The llama-gpu builder installs `pyt
 llama.cpp build dependency, and none of it survives into the runtime stage. The inference engines are compiled binaries; Python drives them from
 outside the container.
 
-The host `.venv` is never copied into an image. `/.dockerignore` excludes it, because the
-images build their own from `pyproject.toml` and `uv.lock`.
+The host `.venv` is never copied into an image. `/.dockerignore` excludes it: no image
+installs from `pyproject.toml` or `uv.lock`, and its interpreter links point at the host.
 
 ## Common tasks
 

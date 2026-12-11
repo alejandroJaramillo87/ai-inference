@@ -153,8 +153,10 @@ Docker containers utilize Linux namespaces to provide process-level isolation, e
 **User Space Isolation**
 The three built containers run as a non-root user:
 - **CPU container**: `appuser` with a dedicated group, the Dockerfile's `USER`
-- **GPU containers**: the host user, `${UID:-1000}:${GID:-1000}`, set by the compose `user:`
-  key over the image's `appuser` so that Nsight output on the host mount is writable
+- **GPU containers**: `${UID:-1000}:${GID:-1000}`, set by the compose `user:` key over the
+  image's `appuser`. Compose reads `UID` and `GID` from the env file (`env.example` leaves
+  them commented, so the default is 1000:1000); they are meant to match the host user so
+  that Nsight output on the host mount is writable
 - This prevents privilege escalation and limits container breakout impact
 
 **Control Group (cgroup) Constraints**

@@ -1,7 +1,7 @@
 # scripts
 
-Host-side operational tooling: workstation provisioning and updates, the agent tool-call
-guard and the documentation gates. Almost entirely shell, apart from the documentation
+Operational tooling: workstation provisioning and updates (host-side), the agent tool-call
+guard (run in agent sessions) and the documentation gates. Almost entirely shell, apart from the documentation
 gates in `docs/` and one reporter in `utils/`.
 
 Nothing here is imported by other Python code in the tree; the dependency runs the other

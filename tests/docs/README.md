@@ -33,7 +33,7 @@ Generated from each module's docstring; see [../README.md](../README.md).
 | `test_group_pin_parity.py` | 7 | Tests for scripts/docs/check_group_pin_parity.py. |
 | `test_kb_refs.py` | 14 | Tests for scripts/docs/check_kb_refs.py. |
 | `test_make_targets.py` | 14 | Tests for scripts/docs/check_make_targets.py. |
-| `test_retired_names.py` | 16 | Tests for scripts/docs/check_retired_names.py. |
+| `test_retired_names.py` | 22 | Tests for scripts/docs/check_retired_names.py. |
 | `test_runbook_entries.py` | 15 | Tests for scripts/docs/check_runbook_entries.py. |
 | `test_runbook_ids.py` | 26 | Tests for scripts/docs/check_runbook_ids.py. |
 

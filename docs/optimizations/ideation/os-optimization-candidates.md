@@ -115,10 +115,12 @@ forward-aligned change.
 
 **CPU mitigations.** `mitigations=off` recovers a few percent of syscall
 and context-switch overhead on a single-user workstation. Recorded here as
-considered and declined by default: agent sandboxes execute untrusted
-tool output on this host, so weakening speculative-execution mitigations
-trades real security posture for a small win. Revisit only if profiling
-shows unusual syscall overhead.
+considered and declined by default while agent sandboxes executed untrusted
+tool output on this host, which made weakening speculative-execution
+mitigations a trade of real security posture for a small win. That reason
+lapsed on 2026-12-11, when agent sessions moved off the workstation; the
+decision is open again and is the owner's to retake. Revisit only if
+profiling shows unusual syscall overhead.
 
 **PCIe ASPM.** `pcie_aspm=off` (or the performance profile) removes link
 power-state exit latency on the GPU path. Targets latency consistency

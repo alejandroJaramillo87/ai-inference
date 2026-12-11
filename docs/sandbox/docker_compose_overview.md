@@ -416,8 +416,9 @@ for the two GPU services:
 **Security Benefits:**
 - **Privilege separation**: Container compromise does not grant root
 - **No UID remapping**: No user-namespace remapping is configured, so a container UID is the
-  same number on the host; the GPU services run as the host user precisely so that Nsight
-  output on the `/mnt/ai-data/benchmarks/nsys` bind mount is writable
+  same number on the host; the GPU services run as `UID`:`GID` from the env file (default
+  1000:1000), meant to match the host user, so that Nsight output on the
+  `/mnt/ai-data/benchmarks/nsys` bind mount is writable
 - **Audit compliance**: Non-root execution best practice
 
 ### Security Options

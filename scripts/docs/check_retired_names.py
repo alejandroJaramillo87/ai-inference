@@ -59,6 +59,65 @@ AGENT_TOOLING_REPLACEMENT = (
     "recover with git show 8c228cb:<path>"
 )
 
+# The OpenCode tree left in two steps: its bench agent and command went with the
+# benchmark tooling, so they are not at 8c228cb, and the rest went with the agent
+# tooling. One key covers the whole tree, so its replacement names both commits.
+OPENCODE_REPLACEMENT = (
+    "nothing; the OpenCode tooling was removed, recover with git show "
+    "8c228cb:<path>, or b6402ab:<path> for the bench agent and command"
+)
+
+# The deleted tests and fixtures of the agent tooling, by file name. They are
+# identifier keys, so a path under tests/agents/ fires as well as the bare name a
+# README table uses.
+DELETED_AGENT_TESTS = (
+    "test_check_agent_versions.py",
+    "test_preflight.py",
+    "preflight_fixture",
+    "test_runpod_idle.py",
+    "runpod_fractional_fixture.json",
+    "runpod_idle_fixture.json",
+    "runpod_warm_fixture.json",
+    "test_sandbox_seed.py",
+    "broken_completed_task.md",
+    "drifted_doc.md",
+    "noisy_speedup_claim.md",
+    "planted_defect",
+    "unverified_ledger.md",
+)
+
+# Keys that are identifiers rather than file paths: a renamed variable, symbol,
+# library or log prefix, the file name of a deleted script, test, fixture or
+# page, and the deleted image directory. Their leading guard refuses only a word character, so they fire
+# after the `/`, `$`, `{` or `.` that a path, a make variable or a shell
+# expansion puts in front of them. A path key keeps the stricter guard, which is
+# what lets a file moved under a directory stop matching at its new path.
+IDENTIFIER_KEYS = frozenset(
+    {
+        "LLAMA_ZEN5_MODEL",
+        "libzen5_optimizer",
+        "zen5_optimizer",
+        "ZEN5_OPTIMIZER_NAME",
+        "ZEN5_OPTIMIZER_VERSION",
+        "zen5-optimizer",
+        "zen5_turbo",
+        "ZEN5_TURBO_MODULE_NAME_H",
+        "ZEN5_FLAGS",
+        "add_zen5_test",
+        "ZEN5_LOADED",
+        "docker/agents",
+        "check-agent-versions.sh",
+        "gen_opencode_agents.py",
+        "preflight-scan.sh",
+        "role-acceptance.sh",
+        "runpod-idle-check.sh",
+        "agent-sandbox.md",
+        "docker_agents_overview.md",
+        "tooling-parity.md",
+        *DELETED_AGENT_TESTS,
+    }
+)
+
 # Retired name -> (replacement, why it was retired). Both halves are shown in the
 # failure, so the reason should read as an explanation to whoever hits it.
 RETIRED: dict[str, tuple[str, str]] = {
@@ -84,7 +143,7 @@ RETIRED: dict[str, tuple[str, str]] = {
     ),
     "hugepages/src/zen5_optimizer.cpp": (
         "docker/llama-cpu/hugepages/src/cpu_optimizer.cpp",
-        "the same move, and since renamed with the library; see the CPU rename rows below",
+        "the same move, and since renamed with the library; the zen5_optimizer row below fires on the file at any path",
     ),
     "hugepages/src/cpu_validator.cpp": (
         "docker/llama-cpu/hugepages/src/cpu_validator.cpp",
@@ -117,37 +176,43 @@ RETIRED: dict[str, tuple[str, str]] = {
     # sets only LLAMA_ZEN5_MODEL leaves llama-cpu without a model. Names that
     # describe the hardware stay -- -march=znver5, "Zen 5" in prose, and the
     # tests that detect the microarchitecture -- so every key here is one of the
-    # library's own identifiers, never the bare word.
+    # library's own identifiers, never the bare word. Every key is in
+    # IDENTIFIER_KEYS: the old names were spelled after a `/` as often as not
+    # (/app/libzen5_optimizer.so, ${PROJECT_ROOT}/build/..., $(SRC_DIR)/...,
+    # /tmp/zen5_optimizer/, LLAMA_CPU_MODEL/LLAMA_ZEN5_MODEL), and a path-style
+    # key would miss every one of those.
     "LLAMA_ZEN5_MODEL": (
         "LLAMA_CPU_MODEL",
         "the llama-cpu model variable, renamed for the service; compose has no fallback to the old name, so rename it in the local env file as well",
     ),
-    "libzen5_optimizer.so": (
-        "libcpu_optimizer.so",
-        "the hugepages LD_PRELOAD library, renamed for the service; rebuild the llama-cpu image so /app holds the new file",
+    # Unsuffixed, so the `grep -c libzen5_optimizer` of a /proc/<pid>/maps check
+    # fires as well as every path to the .so.
+    "libzen5_optimizer": (
+        "libcpu_optimizer",
+        "the hugepages LD_PRELOAD library, renamed for the service; rebuild the llama-cpu image so /app holds libcpu_optimizer.so",
     ),
-    # The two path spellings the bare key cannot see, because the leading guard
-    # refuses a preceding `/`: the runtime path LD_PRELOAD names, and the build
-    # output the Dockerfile and build.sh copy.
-    "/app/libzen5_optimizer.so": (
-        "/app/libcpu_optimizer.so",
-        "the library's path inside the llama-cpu image; rebuild the image so it exists",
-    ),
-    "build/libzen5_optimizer.so": (
-        "build/libcpu_optimizer.so",
-        "the library's build output, renamed with the CMake target",
-    ),
+    # The project, CMake target, entry-point source file and Dockerfile build
+    # directory. `libzen5_optimizer` is left to the key above: the word
+    # character before this one refuses it.
     "zen5_optimizer": (
         "cpu_optimizer",
-        "the hugepages library's name, CMake target and Dockerfile build directory, renamed with the shared object",
+        "the hugepages library's name, CMake target, entry-point source (src/cpu_optimizer.cpp) and Dockerfile build directory, renamed with the shared object",
     ),
-    "src/zen5_optimizer.cpp": (
-        "src/cpu_optimizer.cpp",
-        "the library's LD_PRELOAD entry point, renamed with the library",
+    "ZEN5_FLAGS": (
+        "CPU_FLAGS",
+        "the library's CMake compiler-flag list, renamed with the library",
     ),
-    "docker/llama-cpu/hugepages/src/zen5_optimizer.cpp": (
-        "docker/llama-cpu/hugepages/src/cpu_optimizer.cpp",
-        "the library's LD_PRELOAD entry point, renamed with the library",
+    "ZEN5_TURBO_MODULE_NAME_H": (
+        "CPU_OPTIMIZER_MODULE_NAME_H",
+        "the header-guard example in .styles/CPP_STYLE.md, renamed with the namespace",
+    ),
+    "add_zen5_test": (
+        "add_cpu_test",
+        "the test-registration function in the library's tests/CMakeLists.txt, renamed with the library",
+    ),
+    "ZEN5_LOADED": (
+        "OPTIMIZER_LOADED",
+        "the variable scripts/utils/dependency_check.sh counts the mapped library into, renamed with the library",
     ),
     "ZEN5_OPTIMIZER_NAME": (
         "CPU_OPTIMIZER_NAME",
@@ -406,49 +471,46 @@ RETIRED: dict[str, tuple[str, str]] = {
     # environment (agents)" section of AGENTS.md states what a session can do.
     #
     # The two directory keys are bare: the trailing guard permits a following
-    # `/`, so `docker/agents` and `.opencode` fire on every path beneath them
-    # (which is why the two .opencode rows the benchmark removal added are gone:
-    # this one key covers them). `docker/agents` is keyed again with the leading
-    # `/` the documentation style prescribes for repo-root paths, since the
-    # leading guard refuses a preceding `/`. A deleted script is keyed bare, with
-    # its scripts/agents/ prefix, and as the ./ command, for the same reason. The
-    # make targets carry the `make ` prefix with one key per target, because the
-    # trailing guard refuses a following `-`: `make agent-sandbox` does not fire
-    # on `make agent-sandbox-build`. What stays legal by construction: the
-    # scripts/agents/ and tests/agents/ directories and guard.sh, the `sandbox`
-    # dependency group, TIER=sandbox, docs/sandbox/, and .claude/agents/.
+    # `/`, so `docker/agents` and `.opencode` fire on every path beneath them.
+    # `docker/agents` and each deleted script, test and fixture are in
+    # IDENTIFIER_KEYS, as is each deleted page, so they fire after a `/` too:
+    # /docker/agents/README.md, ../docs/sandbox/agent-sandbox.md,
+    # $CLAUDE_PROJECT_DIR/scripts/agents/runpod-idle-check.sh,
+    # tests/agents/planted_defect/. The bare `opencode` is the CLI the runners
+    # invoked; the `.` before `.opencode` refuses it there, so the tree keeps its
+    # own replacement. The make targets are keyed bare, one key per
+    # target, because the trailing guard refuses a following `-`: agent-sandbox
+    # does not fire on agent-sandbox-build, and a bare key still fires on
+    # `make agent-sandbox`. What stays legal by construction: the scripts/agents/
+    # and tests/agents/ directories and guard.sh, the `sandbox` dependency group,
+    # TIER=sandbox, docs/sandbox/, .claude/agents/, and the worktree targets.
     **dict.fromkeys(
         (
             "docker-compose.agents.yaml",
             "docker/agents",
-            "/docker/agents",
             "Dockerfile.agents",
             "Dockerfile.proxy",
             "squid.conf",
             "opencode.sandbox.json",
-            ".opencode",
             "opencode.json",
+            "opencode",
         ),
         (
             AGENT_TOOLING_REPLACEMENT,
             "the agent sandbox image, its egress proxy and the OpenCode configuration; agent sessions run off the workstation and .claude/ is the only agent tooling",
         ),
     ),
+    ".opencode": (
+        OPENCODE_REPLACEMENT,
+        "the OpenCode agents, commands and plugins generated from .claude/; .claude/ is the only agent tooling",
+    ),
     **dict.fromkeys(
         (
-            spelling
-            for name in (
-                "check-agent-versions.sh",
-                "gen_opencode_agents.py",
-                "preflight-scan.sh",
-                "role-acceptance.sh",
-                "runpod-idle-check.sh",
-            )
-            for spelling in (
-                name,
-                f"scripts/agents/{name}",
-                f"./scripts/agents/{name}",
-            )
+            "check-agent-versions.sh",
+            "gen_opencode_agents.py",
+            "preflight-scan.sh",
+            "role-acceptance.sh",
+            "runpod-idle-check.sh",
         ),
         (
             AGENT_TOOLING_REPLACEMENT,
@@ -456,12 +518,16 @@ RETIRED: dict[str, tuple[str, str]] = {
         ),
     ),
     **dict.fromkeys(
+        DELETED_AGENT_TESTS,
         (
-            "docs/sandbox/agent-sandbox.md",
+            AGENT_TOOLING_REPLACEMENT,
+            "a test or fixture of the removed agent tooling; tests/agents/ keeps the guard, settings and worktree tests",
+        ),
+    ),
+    **dict.fromkeys(
+        (
             "agent-sandbox.md",
-            "docs/sandbox/docker_agents_overview.md",
             "docker_agents_overview.md",
-            "docs/agents/tooling-parity.md",
             "tooling-parity.md",
         ),
         (
@@ -471,23 +537,30 @@ RETIRED: dict[str, tuple[str, str]] = {
     ),
     **dict.fromkeys(
         (
-            "make agent-sandbox",
-            "make agent-sandbox-build",
-            "make agent-sandbox-clean",
-            "make agent-run",
-            "make agent-export",
-            "make agent-role-tests",
-            "make agent-skeptic-test",
-            "make agent-versions",
-            "make agent-sync",
-            "make command-sync",
-            "make agent-parity",
-            "make agent-preflight",
-            "make agent-usage",
+            "agent-sandbox",
+            "agent-sandbox-build",
+            "agent-sandbox-clean",
+            "agent-run",
+            "agent-export",
+            "agent-role-tests",
+            "agent-skeptic-test",
+            "agent-versions",
+            "agent-sync",
+            "command-sync",
+            "agent-parity",
+            "agent-preflight",
+            "agent-usage",
         ),
         (
             AGENT_TOOLING_REPLACEMENT,
             "a make target of the removed agent tooling; `make help` lists what remains, and the worktree targets are the only agent-adjacent ones",
+        ),
+    ),
+    **dict.fromkeys(
+        ("AGENTS_COMPOSE", "AGENT_USAGE_STATE", ".agent-state"),
+        (
+            AGENT_TOOLING_REPLACEMENT,
+            "a Makefile variable or state directory of the removed host runners: the agent compose file and the token-usage ledger",
         ),
     ),
     "AI_SANDBOX": (
@@ -522,6 +595,12 @@ PRUNE_DIRS = {
 
 # Extensions worth reading. Anything textual that can name a file.
 SCAN_SUFFIXES = {
+    # C and C++ carry the hugepages library's identifiers. A stale macro or
+    # namespace fails to compile, but a stale log prefix in a string literal
+    # does not, so the sources are read like any other text.
+    ".c",
+    ".cpp",
+    ".h",
     ".md",
     ".py",
     ".sh",
@@ -583,11 +662,39 @@ def wants_scan(name: str) -> bool:
     )
 
 
+def ignored_root_dirs(root: Path) -> set[str]:
+    """Root directories the .gitignore anchors and ignores whole, as `/logs/` does.
+
+    They hold what a command wrote into the checkout -- transcripts, staged
+    weights -- not text of ours, and one written by removed tooling quotes its
+    retired names by nature: scanning it would fail the gate on a file nobody can
+    commit. Only the anchored, glob-free, trailing-slash form is read, the same
+    rule as gen_inventory.ignored_dirs, because this walk runs without git.
+    """
+    gitignore = root / ".gitignore"
+    if not gitignore.is_file():
+        return set()
+    ignored = set()
+    for line in gitignore.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not (line.startswith("/") and line.endswith("/")):
+            continue
+        if any(char in line for char in "*?[!"):
+            continue
+        name = line.strip("/")
+        if "/" not in name:
+            ignored.add(name)
+    return ignored
+
+
 def iter_files(root: Path) -> list[Path]:
-    """Every in-scope text file under root."""
+    """Every in-scope text file under root, outside pruned and ignored directories."""
     found = []
+    ignored = ignored_root_dirs(root)
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in PRUNE_DIRS]
+        if Path(dirpath) == root:
+            dirnames[:] = [d for d in dirnames if d not in ignored]
         for name in filenames:
             if not wants_scan(name):
                 continue
@@ -606,8 +713,11 @@ def pattern_for(old: str) -> re.Pattern[str]:
     refuses a preceding `/`, so a file moved under a directory
     (hugepages/README.md to docker/llama-cpu/hugepages/README.md) is not
     flagged at its new path; the cost is that a `./<old>` spelling is missed.
+    A key in IDENTIFIER_KEYS names no moved file, so its leading guard refuses
+    only a word character and the name fires after a `/`, `.` or `$` as well.
     """
-    return re.compile(rf"(?<![\w./-]){re.escape(old)}(?![\w-])")
+    lead = r"(?<!\w)" if old in IDENTIFIER_KEYS else r"(?<![\w./-])"
+    return re.compile(rf"{lead}{re.escape(old)}(?![\w-])")
 
 
 def find_retired(
