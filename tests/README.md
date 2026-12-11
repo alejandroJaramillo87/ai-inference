@@ -19,7 +19,7 @@ One directory per subject. The table is generated from each directory's README, 
 | [common/](common/README.md) | Unit tests for the `common/` package: the `Printer` status contract in `common/output.py`. |
 | [docs/](docs/README.md) | Unit tests for the documentation gates in `scripts/docs/`, all of which run in `make quality` as standalone scripts as well as under pytest here. |
 | [hardware/](hardware/README.md) | The workstation tier: tests that need the RTX 5090, the Ryzen 9950X, host RAM or `/mnt/ai-data`, and are therefore deselected by default and run only where those exist. |
-| [inference/](inference/README.md) | Static tests for the inference services' build and compose definitions: the `vllm-gpu` service's tmpfs mounts in `docker-compose.inference.yaml` and the package pins in `docker/vllm-gpu/Dockerfile.vllm-gpu`. |
+| [inference/](inference/README.md) | Tests for the inference services' build, compose and make definitions: the `vllm-gpu` service's tmpfs mounts in `docker-compose.inference.yaml`, the package pins in `docker/vllm-gpu/Dockerfile.vllm-gpu`, and the `make up <service>` and `make status` targets. |
 | [setup/](setup/README.md) | Tests for the one-time provisioning scripts in `scripts/setup/`. |
 | [utils/](utils/README.md) | Tests for the host-environment reporters in `scripts/utils/`. |
 

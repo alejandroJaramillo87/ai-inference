@@ -17,6 +17,7 @@ CYAN := \033[36m
 GREEN := \033[32m
 YELLOW := \033[33m
 RED := \033[31m
+BLUE := \033[34m
 RESET := \033[0m
 
 # The inference stack's compose file. Named here rather than in one domain file because
@@ -45,5 +46,4 @@ include $(MK_DIR)make/python.mk
 include $(MK_DIR)make/quality.mk
 include $(MK_DIR)make/worktree.mk
 include $(MK_DIR)make/cleanup.mk
-include $(MK_DIR)make/quickstart.mk
 include $(MK_DIR)make/help.mk

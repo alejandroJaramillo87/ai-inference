@@ -47,8 +47,8 @@ format: ## Format code with ruff
 # sentence.
 #
 # check_make_targets.py extends the same idea from names to commands. Neither gate above can
-# see `make vllm-up`, and a documented command is the assertion a reader acts on first: a
-# wrong path costs a grep, a wrong target costs the afternoon spent believing the tool is
+# see `make hardware-tests`, and a documented command is the assertion a reader acts on first:
+# a wrong path costs a grep, a wrong target costs the afternoon spent believing the tool is
 # broken. Renaming a target touches one line of one .mk file, so the documentation naming it
 # is exactly what nobody thinks to update -- one rename was measured to surface in eight
 # places across four documents. It reads targets lexically from the Makefiles rather than

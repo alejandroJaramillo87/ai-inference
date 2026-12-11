@@ -12,7 +12,6 @@ Explanation of the multi-service AI inference orchestration implemented in docke
 2. [Service Architecture](#service-architecture)
    1. [CPU Inference Services](#cpu-inference-services)
    2. [GPU Inference Services](#gpu-inference-services)
-   3. [Web Interface Service](#web-interface-service)
 3. [Security Hardening](#security-hardening)
    1. [Capability Dropping](#capability-dropping)
    2. [Privilege Restrictions](#privilege-restrictions)
@@ -50,7 +49,7 @@ Explanation of the multi-service AI inference orchestration implemented in docke
 
 ## Implementation Overview
 
-The docker-compose.inference.yaml implements a multi-service AI inference platform with defense-in-depth security. The orchestration manages four services across CPU and GPU resources, implementing strict isolation boundaries while maintaining controlled inter-service communication.
+The docker-compose.inference.yaml implements a multi-service AI inference platform with defense-in-depth security. The orchestration manages three services across CPU and GPU resources, implementing strict isolation boundaries between them.
 
 **Key Security Features:**
 - **Service isolation**: Each AI model runs in its own security-hardened container
@@ -63,9 +62,12 @@ The docker-compose.inference.yaml implements a multi-service AI inference platfo
 **Service Distribution:**
 - **1 CPU inference container**: llama-cpu (16 threads on cores 0-15, 96GB RAM)
 - **2 GPU containers**: llama-gpu and vllm-gpu (RTX 5090, one consumer at a time)
-- **1 Web interface**: open-webui for secure user interaction
 
-The file declares no compose profiles, so `make up` brings up every service in it.
+The file declares no compose profiles. `make up <service>` starts the services it names
+and refuses to start the two GPU services together, or one while the other is running:
+vllm-gpu reserves 85% of the card by default (`GPU_MEMORY_UTILIZATION` in its
+entrypoint), so it cannot start beside a loaded llama-gpu. A bare `docker compose -f
+docker-compose.inference.yaml up -d` still starts all three.
 
 ## Service Architecture
 
@@ -161,31 +163,6 @@ vllm-gpu:
   - `/app/.triton`: 2GB with exec for Triton JIT compilation
 - **Filesystem immutability**: Read-only root filesystem
 
-### Web Interface Service
-
-**open-webui Service Configuration**
-```yaml
-open-webui:
-  image: ghcr.io/open-webui/open-webui:latest@sha256:a26effeb...
-  security_opt:
-    - no-new-privileges:true
-  cap_drop:
-    - ALL
-  ports:
-    - "127.0.0.1:3000:8080"
-  read_only: true
-  volumes:
-    - open-webui-data:/app/backend/data
-```
-
-**User Interface Security:**
-- **External image**: Official open-webui container, pinned to the stable release by digest
-- **Port mapping**: Bound to 127.0.0.1 only; container port 8080 exposed as localhost:3000
-- **Read-only filesystem**: Prevents web interface tampering
-- **Persistent data**: Named volume for configuration persistence; open-webui auto-generates
-  and persists its `WEBUI_SECRET_KEY` here (no literal key set in compose)
-- **Hardening**: Runs with `no-new-privileges` and `cap_drop: ALL`, matching the other services
-
 ## Security Hardening
 
 ### Capability Dropping
@@ -258,7 +235,7 @@ llama-cpu:
 **Memory Management:**
 - **Hard limits**: Prevents memory exhaustion attacks
 - **OOM prevention**: Kernel OOM killer respects container limits
-- **Only llama-cpu is limited**: the GPU services and open-webui declare no memory limit;
+- **Only llama-cpu is limited**: the GPU services declare no memory limit;
   the file sets no swap limit either, so swap is governed by the host
 - **Buffer allocation**: Sufficient headroom for model operations
 
@@ -310,11 +287,10 @@ ports:
   - "127.0.0.1:8001:8001"  # llama-cpu
   - "127.0.0.1:8002:8002"  # llama-gpu
   - "127.0.0.1:8003:8003"  # vllm-gpu
-  - "127.0.0.1:3000:8080"  # open-webui
 ```
 
 **Access Control:**
-- **Localhost restriction**: All services, including the web UI, bind to 127.0.0.1 only
+- **Localhost restriction**: All services bind to 127.0.0.1 only
 - **No external exposure**: Prevents remote exploitation
 - **Explicit binding**: 127.0.0.1 prefix ensures local-only access
 
@@ -478,12 +454,8 @@ restart: unless-stopped
 ### Service Dependencies
 
 **Dependency Management**
-No service declares `depends_on`: the one candidate, open-webui on llama-gpu with
-`condition: service_healthy`, is commented out. No service waits on another to start:
-- **No ordered startup**: open-webui starts without waiting for llama-gpu, and its requests
-  to `http://llama-gpu:8002/v1` fail until llama-gpu reports healthy
-- **Network readiness**: Docker's internal DNS resolves a service name as soon as its
-  container is on `ai-network`
+No service declares `depends_on`, and none calls another: each serves its own API on its
+own port, so start order does not matter.
 
 ## Environment Configuration
 

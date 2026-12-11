@@ -67,6 +67,13 @@ OPENCODE_REPLACEMENT = (
     "8c228cb:<path>, or b6402ab:<path> for the bench agent and command"
 )
 
+# open-webui, removed on 2026-12-11: unused, and crash-looping on the workstation.
+# Nothing replaces it; the services' OpenAI-compatible APIs are what a client uses.
+OPEN_WEBUI_REPLACEMENT = (
+    "nothing; the chat front end was removed as unused, recover its service block "
+    "with git show ee6384b:docker-compose.inference.yaml"
+)
+
 # The deleted tests and fixtures of the agent tooling, by file name. They are
 # identifier keys, so a path under tests/agents/ fires as well as the bare name a
 # README table uses.
@@ -115,6 +122,8 @@ IDENTIFIER_KEYS = frozenset(
         "docker_agents_overview.md",
         "tooling-parity.md",
         *DELETED_AGENT_TESTS,
+        # The service name, which the image reference spells after a `/`.
+        "open-webui",
     }
 )
 
@@ -303,9 +312,9 @@ RETIRED: dict[str, tuple[str, str]] = {
         "With one fewer GPU consumer there is nothing to swap between",
     ),
     "make llm-mode": (
-        "make up",
+        "make up llama-gpu",
         "the counterpart to art-mode, meaningful only as `switch back`; "
-        "starting the LLM services is what `make up` already does",
+        "starting a GPU LLM service is `make up llama-gpu` or `make up vllm-gpu`",
     ),
     "scripts/models/download_art_models.sh": (
         "nothing; removed with the ComfyUI service",
@@ -577,6 +586,43 @@ RETIRED: dict[str, tuple[str, str]] = {
     "agents.mk": (
         "worktree.mk",
         "the same rename; see make/agents.mk above",
+    ),
+    # open-webui and the targets that addressed it.
+    **dict.fromkeys(
+        (
+            "open-webui",
+            "Open WebUI",
+            "open-webui-data",
+            "ui-up",
+            "logs-ui",
+            "make demo",
+        ),
+        (
+            OPEN_WEBUI_REPLACEMENT,
+            "the chat front end, its volume, and the targets that started it, followed its logs or opened it for a demo; clients talk to the OpenAI-compatible APIs on ports 8001-8003",
+        ),
+    ),
+    # Since 2026-12-11 `make up` takes the services to start by name, so one start
+    # target per service duplicated it.
+    "cpu-up": (
+        "make up llama-cpu",
+        "make up takes the services to start by name; a target per service duplicated it",
+    ),
+    "vllm-up": (
+        "make up vllm-gpu",
+        "the same; see cpu-up above",
+    ),
+    "gpu-up": (
+        "make up llama-gpu, or make up vllm-gpu",
+        "started both GPU services, which cannot share the card: vllm-gpu reserves 85% of it and would not start beside a loaded llama-gpu, so make up starts one of them",
+    ),
+    "make dev": (
+        "make up llama-cpu",
+        "an alias for cpu-up; see cpu-up above",
+    ),
+    "make/quickstart.mk": (
+        "make/services.mk",
+        "held only demo and dev, which went with open-webui and the per-service start targets",
     ),
 }
 

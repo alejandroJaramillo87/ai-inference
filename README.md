@@ -1,8 +1,8 @@
 # Local LLM inference
 
 Containerized LLM inference on one workstation, an RTX 5090 and an AMD Ryzen 9950X:
-llama.cpp on the CPU for latency, llama.cpp and vLLM on the GPU, and Open WebUI in front of
-them. Around the services sit the Claude Code tooling that agent sessions use against this
+llama.cpp on the CPU for latency, and llama.cpp or vLLM on the GPU, each serving an
+OpenAI-compatible API. Around the services sit the Claude Code tooling that agent sessions use against this
 repository, the scripts that provision and update the host, and the BIOS, OS and hardware
 tuning the services were measured under. Every service is containerized and pinned, and
 the Python environment is managed with uv.
@@ -11,7 +11,7 @@ the Python environment is managed with uv.
 
 | Part | What it does | Start at |
 |------|--------------|----------|
-| Inference services | `llama-cpu`, `llama-gpu` and `vllm-gpu` serve published models and `open-webui` is the chat front end, all defined in `docker-compose.inference.yaml` | [docker/README.md](docker/README.md), [docs/inference/README.md](docs/inference/README.md) |
+| Inference services | `llama-cpu`, `llama-gpu` and `vllm-gpu` serve published models, all defined in `docker-compose.inference.yaml` and started by name with `make up <service>`; the two GPU services do not run together | [docker/README.md](docker/README.md), [docs/inference/README.md](docs/inference/README.md) |
 | Huge-page test bed | The `LD_PRELOAD` library the `llama-cpu` image compiles in, which backs large model mappings with 2MB huge pages, with its own tests | [docker/llama-cpu/hugepages/README.md](docker/llama-cpu/hugepages/README.md) |
 | Agent tooling | The Claude Code roles, commands, skills and permission policy under `.claude/`, and the tool-call guard its hook runs; sessions run off the workstation | [docs/agents/README.md](docs/agents/README.md), [AGENTS.md](AGENTS.md) |
 | Host provisioning and updates | The NVIDIA driver, CUDA, cuDNN, Docker, the data SSD, security hardening and the uv-managed Python environment | [scripts/README.md](scripts/README.md), [docs/os/README.md](docs/os/README.md) |

@@ -226,6 +226,46 @@ class TestRetiredTable:
     @pytest.mark.parametrize(
         ("text", "replacement"),
         [
+            # open-webui: the service, its image, its volume, its prose name and
+            # the targets that addressed it.
+            ("  open-webui:", "OPEN_WEBUI"),
+            ("image: ghcr.io/open-webui/open-webui:latest@sha256:a26e", "OPEN_WEBUI"),
+            ("- open-webui-data:/app/backend/data", "OPEN_WEBUI"),
+            ("and Open WebUI in front of them", "OPEN_WEBUI"),
+            ("make ui-up", "OPEN_WEBUI"),
+            ("`make logs-ui`", "OPEN_WEBUI"),
+            ("make demo", "OPEN_WEBUI"),
+            # The per-service start targets, now `make up <service>`.
+            ("make cpu-up", "make up llama-cpu"),
+            ("`make vllm-up` starts vLLM alone", "make up vllm-gpu"),
+            ("make gpu-up", "make up llama-gpu, or make up vllm-gpu"),
+            ("make dev", "make up llama-cpu"),
+            ("include $(MK_DIR)make/quickstart.mk", "make/services.mk"),
+            # What remains, and lookalikes that must stay legal.
+            ("make up llama-cpu", None),
+            ("make up llama-gpu vllm-gpu", None),
+            ("make logs-gpu", None),
+            ("make logs-vllm", None),
+            ("uv sync --group dev", None),
+            ("to make development easier", None),
+            ('(fragments / "quickstart.mk").write_text(MK)', None),
+        ],
+    )
+    def test_the_service_rows_fire_on_a_removed_name(self, mod, text, replacement):
+        """open-webui and the per-service start targets are hits; `make up <service>` is not."""
+        found = mod.find_retired(
+            text, {old: mod.pattern_for(old) for old in mod.RETIRED}
+        )
+        assert bool(found) is (replacement is not None), (text, found)
+        expected = {"OPEN_WEBUI": mod.OPEN_WEBUI_REPLACEMENT}.get(
+            replacement, replacement
+        )
+        for _lineno, old in found:
+            assert mod.RETIRED[old][0] == expected, (text, old)
+
+    @pytest.mark.parametrize(
+        ("text", "replacement"),
+        [
             ("- MODEL_PATH=${LLAMA_ZEN5_MODEL}", "LLAMA_CPU_MODEL"),
             # Every spelling the old tree used, most of them after a `/`: the
             # identifier keys refuse only a preceding word character.

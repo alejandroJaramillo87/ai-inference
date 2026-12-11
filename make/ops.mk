@@ -1,18 +1,31 @@
 ##@ Monitoring & Debugging
 
-.PHONY: health list-models logs logs-cpu logs-gpu logs-ui logs-vllm shell-cpu shell-gpu
+.PHONY: health list-models logs logs-cpu logs-gpu logs-vllm shell-cpu shell-gpu
 .PHONY: shell-vllm status update-models
 
-# curl -f, as in the compose healthchecks: llama.cpp answers 503 while the model
-# loads, and without -f that reply counted as [OK].
+# Each service's health endpoint, as service:port:path.
+HEALTH_ENDPOINTS := llama-cpu:8001:/v1/health llama-gpu:8002:/v1/health vllm-gpu:8003:/health
+
+# Services start one at a time (make up <service>), so one with no container is
+# [SKIP], not a failure. `ps --services` without --status lists restarting
+# containers too, so a crash loop still reads [DOWN]. The probe is curl -f, as in
+# the compose healthchecks: llama.cpp answers 503 while the model loads.
 status: ## Show status of all services
 	@echo "$(CYAN)Service Status:$(RESET)"
 	docker compose -f $(INFER_COMPOSE) ps
 	@echo ""
 	@echo "$(CYAN)Health Check Summary:$(RESET)"
-	@docker compose -f $(INFER_COMPOSE) exec -T llama-cpu curl -sf -o /dev/null http://localhost:8001/v1/health 2>/dev/null && echo "$(GREEN)[OK] llama-cpu (8001)$(RESET)" || echo "$(RED)[DOWN] llama-cpu (8001)$(RESET)"
-	@docker compose -f $(INFER_COMPOSE) exec -T llama-gpu curl -sf -o /dev/null http://localhost:8002/v1/health 2>/dev/null && echo "$(GREEN)[OK] llama-gpu (8002)$(RESET)" || echo "$(RED)[DOWN] llama-gpu (8002)$(RESET)"
-	@docker compose -f $(INFER_COMPOSE) exec -T vllm-gpu curl -sf -o /dev/null http://localhost:8003/health 2>/dev/null && echo "$(GREEN)[OK] vllm-gpu (8003)$(RESET)" || echo "$(RED)[DOWN] vllm-gpu (8003)$(RESET)"
+	@up=$$(docker compose -f $(INFER_COMPOSE) ps --services 2>/dev/null); \
+	for e in $(HEALTH_ENDPOINTS); do \
+		svc=$${e%%:*}; port=$${e#*:}; port=$${port%%:*}; path=$${e##*:}; \
+		if ! printf '%s\n' "$$up" | grep -qx "$$svc"; then \
+			echo "$(BLUE)[SKIP] $$svc ($$port): not running$(RESET)"; \
+		elif docker compose -f $(INFER_COMPOSE) exec -T "$$svc" curl -sf -o /dev/null "http://localhost:$$port$$path" 2>/dev/null; then \
+			echo "$(GREEN)[OK] $$svc ($$port)$(RESET)"; \
+		else \
+			echo "$(RED)[DOWN] $$svc ($$port)$(RESET)"; \
+		fi; \
+	done
 
 logs: ## Show logs from all services
 	docker compose -f $(INFER_COMPOSE) logs -f
@@ -22,9 +35,6 @@ logs-gpu: ## Show logs from GPU services only
 
 logs-cpu: ## Show logs from CPU service
 	docker compose -f $(INFER_COMPOSE) logs -f llama-cpu
-
-logs-ui: ## Show logs from Open WebUI
-	docker compose -f $(INFER_COMPOSE) logs -f open-webui
 
 logs-vllm: ## Show logs from vLLM service specifically
 	docker compose -f $(INFER_COMPOSE) logs -f vllm-gpu

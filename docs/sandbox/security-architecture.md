@@ -30,7 +30,7 @@ resources.
    3. [Network Segmentation](#network-segmentation)
    4. [Resource Constraints](#resource-constraints)
 5. [HTTP Server Architecture](#http-server-architecture)
-   1. [API Gateway Pattern](#api-gateway-pattern)
+   1. [Endpoints](#endpoints)
    2. [Authentication and Authorization](#authentication-and-authorization)
    3. [Request Validation](#request-validation)
    4. [Health Monitoring and DoS Protection](#health-monitoring-and-dos-protection)
@@ -56,8 +56,7 @@ The implementation consists of:
 - **CPU inference container** (`llama-cpu`) utilizing AMD Zen 5 optimization with cpu_optimizer hugepage support (16 cores, 96GB RAM)
 - **GPU inference container** (`llama-gpu`) optimized for RTX 5090 with CUDA 13.0.2 and Blackwell architecture support
 - **vLLM GPU container** (`vllm-gpu`) for high-performance transformer model serving with vLLM 0.30.0
-- **Open WebUI container** providing a secure web interface for model interaction
-- **Isolated Docker network** (`ai-network`) with controlled inter-service communication
+- **Isolated Docker network** (`ai-network`), on which no service calls another
 
 The sandboxing approach addresses three critical security domains:
 - **Computational Security**: CPU pinning, memory limits, and resource constraints prevent resource exhaustion
@@ -180,7 +179,7 @@ Selective file system mounting implemented:
 - **CUDA cache**: vLLM container uses multiple tmpfs mounts including `/tmp:size=4G,mode=1777` for temporary GPU operations
 
 **Temporary File System Controls**
-Both GPU containers mount a size-limited `/tmp` tmpfs for CUDA operations, and vllm-gpu adds four more for its caches. llama-cpu and open-webui mount no tmpfs. No service mounts a host log directory: container stdout is read with `make logs`.
+Both GPU containers mount a size-limited `/tmp` tmpfs for CUDA operations, and vllm-gpu adds four more for its caches. llama-cpu mounts no tmpfs. No service mounts a host log directory: container stdout is read with `make logs`.
 
 ### Network Segmentation
 
@@ -203,10 +202,9 @@ Localhost-only port binding prevents external access:
 - **llama-cpu**: `127.0.0.1:8001:8001`
 - **llama-gpu**: `127.0.0.1:8002:8002`
 - **vllm-gpu**: `127.0.0.1:8003:8003`
-- **open-webui**: `127.0.0.1:3000:8080`
 
 **Network Policy Enforcement**
-Internal Docker networking allows controlled inter-service communication while preventing external access to inference engines.
+The services share `ai-network` but do not call each other; from outside, only their loopback-bound ports reach them.
 
 ### Resource Constraints
 
@@ -239,28 +237,15 @@ Ensures only authorized containers access RTX 5090 hardware acceleration.
 
 ## HTTP Server Architecture
 
-### API Gateway Pattern
+### Endpoints
 
-**Centralized Entry Point**
-Open WebUI container provides secure web interface:
-- **Port binding**: `127.0.0.1:3000:8080` for local web access
-- **Internal API routing**: Communicates with model containers via Docker network
-- **Authentication**: No external API keys required for internal communication
-
-**Request Routing**
-Model-specific endpoint distribution:
+No gateway sits in front of the services. Each serves an OpenAI-compatible API on its own
+loopback port, and a client calls the one it wants:
 - **CPU model**: Port 8001 (llama-cpu)
-- **GPU models**: Port 8002 (llama-gpu), Port 8003 (vLLM)
+- **GPU models**: Port 8002 (llama-gpu) or port 8003 (vllm-gpu), one at a time
 - **Single-model focus**: High-performance inference with dedicated resources
 
-**Protocol Translation**
-OpenAI-compatible API endpoints:
-```yaml
-environment:
-  - 'OPENAI_API_BASE_URL=http://llama-gpu:8002/v1'
-  - 'OPENAI_API_KEY=NONE'
-```
-Internal Docker networking eliminates need for external authentication keys.
+No service calls another, so no API key passes between containers.
 
 ### Authentication and Authorization
 

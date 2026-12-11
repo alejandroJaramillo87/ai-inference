@@ -24,6 +24,7 @@ source of truth; this directory is what that definition builds from.
 
 ## Consumers
 
-- `make up` starts the service with the rest of the inference stack.
+- `make up llama-gpu` starts the service. It does not run beside vllm-gpu: both load onto
+  the one GPU, and `make up` refuses to start one while the other is running.
 - [../../docs/sandbox/docker_llama_gpu_overview.md](../../docs/sandbox/docker_llama_gpu_overview.md)
   explains the build stages and the Blackwell settings in detail.

@@ -31,7 +31,6 @@ repository and the results that justify them. Container and compose details live
 | llama-cpu | llama.cpp | 8001 | Active | Latency-optimized CPU inference |
 | llama-gpu | llama.cpp | 8002 | Active | GPU-accelerated low-latency inference |
 | vllm-gpu | vLLM | 8003 | Active | High-throughput batch serving |
-| open-webui | — | 3000 | Active | Web interface, published as `127.0.0.1:3000:8080` |
 
 ## Architecture Summary
 

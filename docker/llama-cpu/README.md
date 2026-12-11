@@ -31,7 +31,7 @@ directory implied a component the repository does not have.
 
 - `docker compose -f docker-compose.inference.yaml build llama-cpu` builds
   the image from this directory with the repository root as context.
-- `make up` starts the service; [../../docs/sandbox/docker_llama_cpu_overview.md](../../docs/sandbox/docker_llama_cpu_overview.md)
+- `make up llama-cpu` starts the service; [../../docs/sandbox/docker_llama_cpu_overview.md](../../docs/sandbox/docker_llama_cpu_overview.md)
   explains the build stages and the optimizations in detail.
 - `docker/llama-cpu/hugepages/Makefile` is the library's standalone build and test entry, run
   on the workstation, not in an agent session: its tests allocate huge pages.

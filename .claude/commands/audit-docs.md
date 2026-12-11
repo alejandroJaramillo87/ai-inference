@@ -8,8 +8,8 @@ separate roles: doc-auditor reports the drift, doc-writer fixes it in a later pa
 
 Audit the documentation under `$ARGUMENTS` against the actual source of truth:
 
-- `docker-compose.inference.yaml` — the default stack (llama-cpu, llama-gpu, vllm-gpu,
-  open-webui). It declares no compose profiles. Docs under `docs/sandbox/` describe this
+- `docker-compose.inference.yaml` — the stack (llama-cpu, llama-gpu, vllm-gpu). It declares
+  no compose profiles; `make up <service>` starts services by name. Docs under `docs/sandbox/` describe this
   stack too, so they are governed by it.
 - `docker/*/Dockerfile*`, and `Makefile` with the `make/*.mk` files it includes for any
   documented target.

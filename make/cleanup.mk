@@ -24,5 +24,5 @@ reset: ## Complete reset - stop services, clean up, rebuild
 	$(MAKE) down
 	$(MAKE) clean
 	$(MAKE) rebuild
-	@echo "$(GREEN)Reset completed. Run 'make up' to start services.$(RESET)"
+	@echo "$(GREEN)Reset completed. Start a service with 'make up <service>'.$(RESET)"
 

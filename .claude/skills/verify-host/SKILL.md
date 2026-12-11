@@ -98,8 +98,8 @@ When a result contradicts the expectation, report the contradiction before expla
 ```bash
 make quality-full               # gate, suite and hardware smoke tier; a GPU consumer
 make status                     # service health
-make up                         # start the stack
-make down                       # stop the stack
+make up <service>               # start llama-cpu, llama-gpu or vllm-gpu
+make down                       # stop every service
 nvidia-smi                      # GPU state
 ```
 

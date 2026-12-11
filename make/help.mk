@@ -12,6 +12,5 @@ help: ## Display this help message
 	@echo "  $(GREEN)CPU Service:$(RESET)     http://localhost:8001/v1"
 	@echo "  $(GREEN)GPU Service:$(RESET)     http://localhost:8002/v1"
 	@echo "  $(GREEN)vLLM Service:$(RESET)    http://localhost:8003/v1"
-	@echo "  $(GREEN)Open WebUI:$(RESET)      http://localhost:3000"
 	@echo ""
 	@echo "$(YELLOW)Model Directory:$(RESET)  /mnt/ai-data/models/"

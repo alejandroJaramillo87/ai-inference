@@ -31,7 +31,7 @@ card.
 ## Entry points
 
 ```bash
-make up    # the inference services
+make up llama-cpu    # start a service by name; make help lists the targets
 ```
 
 ## Where the real docs live
