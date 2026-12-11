@@ -80,10 +80,8 @@ class TestExtractRefs:
 
 class TestExtractLinks:
     def test_takes_relative_targets_and_drops_anchors(self, mod):
-        text = "[a](../agents/tooling-parity.md) [b](https://x.dev) [c](#section)"
-        assert [t for _, t in mod.extract_links(text)] == [
-            "../agents/tooling-parity.md"
-        ]
+        text = "[a](../agents/roles.md) [b](https://x.dev) [c](#section)"
+        assert [t for _, t in mod.extract_links(text)] == ["../agents/roles.md"]
 
     def test_strips_a_fragment_from_a_file_link(self, mod):
         got = mod.extract_links("[x](../os/storage-configuration.md#layout)")

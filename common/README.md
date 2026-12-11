@@ -17,9 +17,8 @@ nothing first-party and sits at the bottom of the import graph.
 ## Relationship to the rest of the tree
 
 Consumed by the Python scripts under `scripts/`: every gate and generator under
-`scripts/docs/`, `scripts/agents/gen_opencode_agents.py` and
-`scripts/utils/check_py_deps_install.py` import `Printer` after putting the repository root
-on `sys.path`. `tests/common/` holds its unit tests.
+`scripts/docs/` and `scripts/utils/check_py_deps_install.py` import `Printer` after
+putting the repository root on `sys.path`. `tests/common/` holds its unit tests.
 
 `common.output.Printer` is the canonical implementation of the status vocabulary in
 `.styles/PYTHON_OUTPUT_STYLE.md`. Import it; do not copy it. Human lines go to standard

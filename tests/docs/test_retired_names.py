@@ -48,7 +48,7 @@ class TestPatternFor:
         ("text", "why"),
         [
             ("docker-compose.inference.yaml", "the replacement must never match"),
-            ("docker-compose.agents.yaml", "a sibling compose file"),
+            ("docker-compose.override.yaml", "a sibling compose file"),
             ("docker-compose*.yml", "a glob naming the whole family"),
             ("my-docker-compose.yaml", "a longer name ending in the retired one"),
             ("docker-compose.yaml-old", "a longer name starting with it"),
@@ -103,7 +103,6 @@ class TestRetiredTable:
             ("[README](scripts/benchmark/README.md)", "BENCH_REPLACEMENT"),
             ("follow `.claude/skills/benchmarking/SKILL.md`", "BENCH_REPLACEMENT"),
             ("delegate to .claude/agents/bench-runner.md", "BENCH_REPLACEMENT"),
-            (".opencode/commands/bench.md", "BENCH_REPLACEMENT"),
             ("the control arm `python -m bench` compares", "BENCH_REPLACEMENT"),
             # Lookalikes the benchmark rows must leave alone: the bare words, the
             # Python package, the Nsight directory that stays, and longer names.
@@ -130,6 +129,82 @@ class TestRetiredTable:
         assert bool(found) is (replacement is not None), (text, found)
         for _lineno, old in found:
             assert mod.RETIRED[old][0] == getattr(mod, replacement)
+
+    @pytest.mark.parametrize(
+        ("text", "replacement"),
+        [
+            # The compose file, the image directory at any depth and in the
+            # repo-root spelling, its files by bare name, and the OpenCode tree.
+            ("docker compose -f docker-compose.agents.yaml up", "AGENT_TOOLING"),
+            ("see docker/agents/Dockerfile.agents", "AGENT_TOOLING"),
+            ("`/docker/agents/README.md` explains the image", "AGENT_TOOLING"),
+            ("COPY docker/agents/proxy/squid.conf /etc/", "AGENT_TOOLING"),
+            ("`Dockerfile.agents` pins the CLI versions", "AGENT_TOOLING"),
+            ("the allowlist lives in `squid.conf`", "AGENT_TOOLING"),
+            ("the `.opencode/` mirror", "AGENT_TOOLING"),
+            (".opencode/plugin/guard.ts pipes its args here", "AGENT_TOOLING"),
+            (".opencode/commands/bench.md", "AGENT_TOOLING"),
+            ("`opencode.json` at the root", "AGENT_TOOLING"),
+            # Each deleted script, bare, prefixed and as the ./ command.
+            ("./scripts/agents/preflight-scan.sh .", "AGENT_TOOLING"),
+            ("scripts/agents/runpod-idle-check.sh warns", "AGENT_TOOLING"),
+            ("| `gen_opencode_agents.py` | generator |", "AGENT_TOOLING"),
+            ("see scripts/agents/role-acceptance.sh.", "AGENT_TOOLING"),
+            ("./scripts/agents/check-agent-versions.sh", "AGENT_TOOLING"),
+            # The deleted pages, prefixed and as a relative link.
+            ("docs/sandbox/agent-sandbox.md", "AGENT_TOOLING"),
+            ("[overview](docker_agents_overview.md)", "AGENT_TOOLING"),
+            ("see docs/agents/tooling-parity.md", "AGENT_TOOLING"),
+            # The make targets, one key each, and the sandbox variable.
+            ("make agent-sandbox AGENT=claude NAME=x", "AGENT_TOOLING"),
+            ("`make agent-sandbox-build`", "AGENT_TOOLING"),
+            ("then make agent-sandbox-clean.", "AGENT_TOOLING"),
+            ("`make agent-run PROMPT=x`", "AGENT_TOOLING"),
+            ("make command-sync", "AGENT_TOOLING"),
+            ("make agent-usage", "AGENT_TOOLING"),
+            ("ifdef AI_SANDBOX", "AGENT_TOOLING"),
+            ("AI_SANDBOX=1 make quality", "AGENT_TOOLING"),
+            # The fragment rename.
+            ("include $(MK_DIR)make/agents.mk", "make/worktree.mk"),
+            ("| `agents.mk` | Agent Tooling |", "worktree.mk"),
+            # What survives the removal and must stay legal.
+            ("make worktree-foo TIER=sandbox", None),
+            ("uv sync --only-group dev --only-group sandbox", None),
+            ("[TIER] sandbox: torch absent", None),
+            ("docs/sandbox/README.md", None),
+            ("docs/sandbox/security-architecture.md", None),
+            ("scripts/agents/guard.sh", None),
+            ("./scripts/agents/guard.sh", None),
+            ("scripts/agents/README.md", None),
+            ("tests/agents/test_guard.py", None),
+            (".claude/agents/skeptic.md", None),
+            ("make/worktree.mk", None),
+            ("make worktree-clean foo", None),
+            ("docker-compose.inference.yaml", None),
+            ("the agent sandbox was removed", None),
+        ],
+    )
+    def test_the_agent_tooling_rows_fire_on_a_removed_name(
+        self, mod, text, replacement
+    ):
+        """Each family the agent tooling removal retired is a hit; survivors are not.
+
+        A removed path, page, script, make target or the sandbox variable names
+        the commit that still holds it; the fragment rename names the new file.
+        The lookalikes are the things that kept the word: the sandbox dependency
+        group and tier, docs/sandbox/, guard.sh, and the worktree targets.
+        """
+        found = mod.find_retired(
+            text, {old: mod.pattern_for(old) for old in mod.RETIRED}
+        )
+        assert bool(found) is (replacement is not None), (text, found)
+        expected = (
+            mod.AGENT_TOOLING_REPLACEMENT
+            if replacement == "AGENT_TOOLING"
+            else replacement
+        )
+        for _lineno, old in found:
+            assert mod.RETIRED[old][0] == expected, (text, old)
 
     @pytest.mark.parametrize(
         ("text", "replacement"),

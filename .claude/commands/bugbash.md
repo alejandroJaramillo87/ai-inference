@@ -13,10 +13,10 @@ below means what that document says it means.
 Run the phases in order. Do not start a later phase while an earlier one is open.
 
 1. Baseline — confirm the project gate for `$1` exits 0 before anything changes. That is
-   `make quality`, which behaves identically in a sandbox and on the workstation, per
-   `/docs/testing/quality-gate.md`. Read the output for `[SKIP]` lines and report the skip
-   count; a pytest summary carrying a `[TIER] sandbox:` line means the hardware tier could
-   not run, so the baseline covers no GPU path. Record the determinism oracles and the perf
+   `make quality`, per `/docs/testing/quality-gate.md`. Read the output for `[SKIP]` lines and
+   report the skip count; a pytest summary carrying a `[TIER] sandbox:` line means the
+   environment is torch-free and the hardware tier could not run, so the baseline covers no
+   GPU path. Record the determinism oracles and the perf
    noise floor. If the gate is already red, stop and report; a campaign on a broken baseline
    measures nothing.
 2. Scope — list the dimensions in play and the file set each one owns, plus the exclusion
@@ -28,17 +28,17 @@ Run the phases in order. Do not start a later phase while an earlier one is open
    the refutations.
 5. Triage — one `triage-agent`. Its four output sections are the work plan: packages,
    unverified, seams, dedupe map.
-6. Persist — write the ledger into the campaign log under `docs/verification/` and get it
-   **committed and pushed before spending any budget on fixes**. Discovery that exists only
-   in a session is lost when the session is. Git does not function in a sandbox (`/work` is
-   a linked worktree whose gitdir is outside the bind mount), so print the exact commit and
-   push commands, state that the ledger file is written and staged-in-working-tree, and stop
-   until the human confirms the push. The write is yours; the push is theirs.
+6. Persist — write the ledger into the campaign log under `docs/verification/`, then commit
+   and push it **before spending any budget on fixes**. Discovery that exists only in a
+   session is lost when the session is. `make quality` runs before the push, as `/AGENTS.md`
+   requires of every push, and the commit follows its git conventions. Do not go on until
+   the push has landed: `git status -sb` shows the branch level with its upstream. If the
+   push is refused or waits on the human's approval, stop until it has landed.
 7. Remediate — per batch: one `remediator` per package on the shared tree, then one
-   `integrator` over the merged result, then the gate. One concern per commit. Then hand the
-   batch's commits and push to the human the same way as phase 6, and **wait for confirmation
-   before beginning the next batch**. Do not queue a second batch on an unpushed first — the
-   whole point of the cadence is that a lost session costs one batch, not the campaign.
+   `integrator` over the merged result, then the gate. One concern per commit. Then commit
+   and push the batch the same way as phase 6, and **confirm the push landed before
+   beginning the next batch**. Do not queue a second batch on an unpushed first — the whole
+   point of the cadence is that a lost session costs one batch, not the campaign.
 8. Close — append dispositions, verification evidence, and followups to the campaign log.
    Every confirmed finding gets a disposition: fixed, waived with measurement, or deferred
    with a reason. Deferred findings are not counted as fixed.

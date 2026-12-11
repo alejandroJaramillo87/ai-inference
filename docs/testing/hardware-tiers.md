@@ -28,23 +28,14 @@ make quality-full HW=full    # ... and the hw_full tier as well
 ```
 
 `HW` selects the tier and is deliberately not named `TIER`, which `make worktree-<name>`
-uses to mean how a venv is provisioned. Three refusals, all before any work is done. In a
-contained agent sandbox the target does not run at all:
-
-```
-[ERROR] quality-full: this target requires the workstation
-  Found: AI_SANDBOX is set, so there is no GPU, no /mnt/ai-data, and no running services.
-  Solution: run the sandbox-executable half here, then run this on the workstation
-  Command: make quality
-```
-
-On a workstation whose environment is the torch-free tier, where the hardware tier could
-not reach the GPU:
+uses to mean how a venv is provisioned. Two refusals, both before any work is done. In a
+torch-free environment, where the hardware tier could not reach the GPU (an agent session
+off the workstation is one):
 
 ```
 [ERROR] quality-full: torch is not importable, so the hardware tier cannot reach the GPU
   Found: the environment is the torch-free sandbox tier; the run would report [TIER] sandbox
-  Solution: provision the full environment
+  Solution: run it on the workstation with the full environment; an agent session hands it to the human
   Command: make install
 ```
 
@@ -82,10 +73,10 @@ twice across a per-suite session.
 **A hardware test fails rather than skips when the hardware it exists to prove is absent.**
 The `cuda` fixture asserts CUDA is available. The one opt-in is the huge-page pool check in
 `test_ram.py`, which runs only with `HW_HUGEPAGES=1`, because the `llama-cpu` service also
-runs without the pool. Modules import without torch so a sandbox collects them cleanly and
-deselects them. `tests/hardware/test_markers.py` holds every test to exactly one tier
-marker, at least one resource marker and exactly one subsystem marker, and every `hw_*`
-marker to `addopts`. The directory's README is
+runs without the pool. Modules import without torch so a torch-free environment collects
+them cleanly and deselects them. `tests/hardware/test_markers.py` holds every test to
+exactly one tier marker, at least one resource marker and exactly one subsystem marker, and
+every `hw_*` marker to `addopts`. The directory's README is
 [../../tests/hardware/README.md](../../tests/hardware/README.md).
 
 ## Related

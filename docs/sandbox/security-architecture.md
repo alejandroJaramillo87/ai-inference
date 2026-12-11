@@ -7,12 +7,9 @@ deployment.
 
 This documentation covers the specific Docker implementation deployed in this project. The
 three inference images are built from `docker/llama-cpu/Dockerfile.cpu`,
-`docker/llama-gpu/Dockerfile.llama-gpu`, and `docker/vllm-gpu/Dockerfile.vllm-gpu`; the
-repository holds five Dockerfiles in total, the other two building the agent sandbox and its
-egress proxy. `docker-compose.inference.yaml` orchestrates concurrent model hosting across
-CPU and GPU resources.
-
-For sandboxing the coding agents (OpenCode and Claude Code) rather than the inference services, see [agent-sandbox.md](agent-sandbox.md) — same containment philosophy, different workload profile (writable worktree, egress allowlist, no GPU, one scoped secret).
+`docker/llama-gpu/Dockerfile.llama-gpu`, and `docker/vllm-gpu/Dockerfile.vllm-gpu`, and
+`docker-compose.inference.yaml` orchestrates concurrent model hosting across CPU and GPU
+resources.
 
 **Note**: This guide focuses on defensive security measures for AI model deployment. All recommendations prioritize system security and stability over performance optimization.
 
@@ -154,15 +151,16 @@ Many industries require strict data isolation and processing controls. Sandboxin
 Docker containers utilize Linux namespaces to provide process-level isolation, ensuring that containerized AI models cannot interact with host processes or other containers without explicit configuration.
 
 **User Space Isolation**
-All containers implement non-root user execution:
-- **CPU containers**: Use `appuser` with dedicated group
-- **GPU containers**: Use `appuser` for privilege separation
+The three built containers run as a non-root user:
+- **CPU container**: `appuser` with a dedicated group, the Dockerfile's `USER`
+- **GPU containers**: the host user, `${UID:-1000}:${GID:-1000}`, set by the compose `user:`
+  key over the image's `appuser` so that Nsight output on the host mount is writable
 - This prevents privilege escalation and limits container breakout impact
 
 **Control Group (cgroup) Constraints**
 Implemented through docker-compose resource limits:
 - **CPU container**: Single container with 16 cores (0-15) and 96GB RAM limit
-- **GPU containers**: Controlled memory allocation for CUDA operations
+- **GPU containers**: no cgroup memory limit is declared
 - **CPU pinning**: Container bound to cores 0-15 via cpuset configuration
 
 ### File System Security
@@ -180,7 +178,7 @@ Selective file system mounting implemented:
 - **CUDA cache**: vLLM container uses multiple tmpfs mounts including `/tmp:size=4G,mode=1777` for temporary GPU operations
 
 **Temporary File System Controls**
-vLLM container implements isolated tmpfs for CUDA operations while other containers use read-only root filesystems with designated log directories.
+Both GPU containers mount a size-limited `/tmp` tmpfs for CUDA operations, and vllm-gpu adds four more for its caches. llama-cpu and open-webui mount no tmpfs. No service mounts a host log directory: container stdout is read with `make logs`.
 
 ### Network Segmentation
 
@@ -195,8 +193,8 @@ networks:
       config:
         - subnet: 172.20.0.0/16
 ```
-The egress-controlled network is the agent sandbox's, in `docker-compose.agents.yaml`:
-`internal: true` on 172.31.0.0/16.
+Egress is not restricted; [Network Access Restrictions](#principle-of-least-privilege) states
+why.
 
 **Port Mapping Controls**
 Localhost-only port binding prevents external access:
@@ -211,9 +209,9 @@ Internal Docker networking allows controlled inter-service communication while p
 ### Resource Constraints
 
 **Memory Limits**
-Hard memory limits implemented per container:
+Hard memory limits are declared for the CPU container only:
 - **CPU container**: 96GB RAM limit for large model support
-- **GPU containers**: Controlled memory allocation for CUDA operations
+- **GPU containers**: no memory limit is declared in the compose file
 - **tmpfs limits**: 4GB temporary storage for GPU CUDA cache
 
 **CPU Throttling**
@@ -233,7 +231,7 @@ deploy:
       devices:
         - driver: nvidia
           count: 1
-          capabilities: [gpu]
+          capabilities: [gpu, compute, utility]
 ```
 Ensures only authorized containers access RTX 5090 hardware acceleration.
 

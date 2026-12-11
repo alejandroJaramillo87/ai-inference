@@ -7,7 +7,7 @@ them on the workstation:
     uv run pytest -m hw_full tests/hardware/     # per verification phase
 
 Tests FAIL (never skip) when the hardware they exist to prove is absent.
-Modules import without torch so sandbox collection stays clean; heavy
+Modules import without torch so torch-free collection stays clean; heavy
 imports live inside tests.
 """
 

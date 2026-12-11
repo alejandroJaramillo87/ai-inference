@@ -1,13 +1,12 @@
 # .dockerignore
 #
-# All five build definitions across docker-compose.*.yaml use `context: .`,
+# Every build definition in docker-compose.inference.yaml uses `context: .`,
 # so this one file governs every image. Without it the daemon tars and ships
 # the whole repository, history and host virtualenv included, and then
 # discards nearly all of it.
 #
 # Exclude build outputs and local state, never sources: the Dockerfiles copy
-# docker/ (which holds the hugepages sources, the entrypoints and the agent
-# sandbox's configuration), pyproject.toml and uv.lock, and each must keep
+# the hugepages sources and the entrypoints from docker/, and each must keep
 # arriving intact.
 
 # Build outputs.
@@ -20,12 +19,13 @@
 .gitignore
 .github/
 
-# Host virtualenv. The agent image builds its own with uv from pyproject.toml
-# and uv.lock; copying a host venv in would shadow nothing.
+# Host virtualenv. No image installs from it, and its interpreter links point
+# at the host, so shipping it would only enlarge the context.
 .venv/
 
-# Local state, meaningless to a build: exported agent transcripts and model
-# weights staged for agent-sandbox sessions.
+# Local state the removed agent sandbox left in a checkout: staged model weights
+# and exported transcripts. Excluded so a checkout that still holds them does not
+# send gigabytes of weights with every build context.
 logs/
 models/
 

@@ -2,7 +2,7 @@
 
 Containerized LLM inference on one workstation, an RTX 5090 and an AMD Ryzen 9950X:
 llama.cpp on the CPU for latency, llama.cpp and vLLM on the GPU, and Open WebUI in front of
-them. Around the services sit the agent sandbox that coding agents run in against this
+them. Around the services sit the Claude Code tooling that agent sessions use against this
 repository, the scripts that provision and update the host, and the BIOS, OS and hardware
 tuning the services were measured under. Every service is containerized and pinned, and
 the Python environment is managed with uv.
@@ -13,7 +13,7 @@ the Python environment is managed with uv.
 |------|--------------|----------|
 | Inference services | `llama-cpu`, `llama-gpu` and `vllm-gpu` serve published models and `open-webui` is the chat front end, all defined in `docker-compose.inference.yaml` | [docker/README.md](docker/README.md), [docs/inference/README.md](docs/inference/README.md) |
 | Huge-page test bed | The `LD_PRELOAD` library the `llama-cpu` image compiles in, which backs large model mappings with 2MB huge pages, with its own tests | [docker/llama-cpu/hugepages/README.md](docker/llama-cpu/hugepages/README.md) |
-| Agent sandbox | A container that runs Claude Code or OpenCode against a worktree of this repository, with egress through an allowlisting proxy, defined in `docker-compose.agents.yaml` | [docs/sandbox/agent-sandbox.md](docs/sandbox/agent-sandbox.md), [docs/agents/README.md](docs/agents/README.md) |
+| Agent tooling | The Claude Code roles, commands, skills and permission policy under `.claude/`, and the tool-call guard its hook runs; sessions run off the workstation | [docs/agents/README.md](docs/agents/README.md), [AGENTS.md](AGENTS.md) |
 | Host provisioning and updates | The NVIDIA driver, CUDA, cuDNN, Docker, the data SSD, security hardening and the uv-managed Python environment | [scripts/README.md](scripts/README.md), [docs/os/README.md](docs/os/README.md) |
 | Tuning | BIOS, OS and hardware configuration, and the measured effect of each optimization | [docs/optimizations/README.md](docs/optimizations/README.md) |
 
@@ -42,7 +42,7 @@ entry points and its traps.
 | [docker/](docker/README.md) | Build contexts and entrypoints, one directory per service. |
 | [docs/](docs/README.md) | The knowledge base for changing this repository, organized with agents as its first readers: every topic has one directory that owns it, that directory's README indexes its pages, and the tables that list directories or pages are rendered from the tree so they cannot drift. |
 | [make/](make/README.md) | The Makefile fragments, one per subject, that the root `Makefile` includes. |
-| [scripts/](scripts/README.md) | Host-side operational tooling: workstation provisioning and updates, agent-tooling checks and the documentation gates. |
+| [scripts/](scripts/README.md) | Host-side operational tooling: workstation provisioning and updates, the agent tool-call guard and the documentation gates. |
 | [tests/](tests/README.md) | The whole-repository pytest suite: unit tests for the `common/` package, the shell scripts under `scripts/` driven as subprocesses, the agent tooling and Make targets, the documentation gates, static checks of the inference compose file and `vllm-gpu` image, and a hardware tier that runs only on the workstation. |
 
 <!-- inventory:dirs:end -->
@@ -62,6 +62,12 @@ git checkout b6402ab -- <dir>
 
 The first prints one file. The second restores one directory into the working tree and
 stages it, without committing anything.
+
+On 2026-12-11 the agent tooling was cut down to `.claude/` and the guard its hook runs,
+because agent sessions run off the workstation: the containerized agent sandbox and its
+egress proxy, the OpenCode configuration, the RunPod spend tooling, and the make targets
+that drove them were removed. They are readable the same way at commit `8c228cb`, the last
+commit that holds them.
 
 ## License
 

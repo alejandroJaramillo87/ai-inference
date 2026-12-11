@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# guard.sh - single-source tool-call guardrail for both OpenCode and Claude Code.
+# guard.sh - tool-call guardrail, run as the Claude Code PreToolUse hook.
 #
 # Reads Claude-hook-shaped JSON on stdin: {"tool_name": "...", "tool_input": {...}}.
 # Exits 2 (with a reason on stderr) to BLOCK the call; exits 0 to allow.
 #
-# This is the belt-and-suspenders backstop over the Phase 1 permissions: permissions gate
-# tools by pattern, but the pattern matcher misses bash indirection (e.g. cat $(echo .env)).
-# The OpenCode guard.ts plugin normalizes its args into the same shape and pipes them here,
-# so both tools enforce the identical policy from one script.
+# This is the belt-and-suspenders backstop over the permissions in .claude/settings.json:
+# permissions gate tools by pattern, but the pattern matcher misses bash indirection
+# (e.g. cat $(echo .env)). Tool names match in either case. Claude Code sends them
+# capitalized; accepting the lowercase spelling as well costs nothing in a guard whose
+# failure mode is letting a call through.
 
 set -euo pipefail
 

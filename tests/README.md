@@ -4,7 +4,7 @@ The whole-repository pytest suite: unit tests for the `common/` package, the she
 under `scripts/` driven as subprocesses, the agent tooling and Make targets, the
 documentation gates, static checks of the inference compose file and `vllm-gpu` image, and
 a hardware tier that runs only on the workstation. `make test` runs everything but the
-hardware tier, in the sandbox and on the workstation alike.
+hardware tier, in an agent session and on the workstation alike.
 
 ## Layout
 
@@ -15,7 +15,7 @@ One directory per subject. The table is generated from each directory's README, 
 
 | Directory | Holds |
 |-----------|-------|
-| [agents/](agents/README.md) | Fixtures and tests for the agent guardrail and workflow scripts in `scripts/agents/`. |
+| [agents/](agents/README.md) | Tests for the agent tooling that remains: the tool-call guard in `scripts/agents/`, the permission policy and hooks in `.claude/settings.json`, and the Makefile worktree targets. |
 | [common/](common/README.md) | Unit tests for the `common/` package: the `Printer` status contract in `common/output.py`. |
 | [docs/](docs/README.md) | Unit tests for the documentation gates in `scripts/docs/`, all of which run in `make quality` as standalone scripts as well as under pytest here. |
 | [hardware/](hardware/README.md) | The workstation tier: tests that need the RTX 5090, the Ryzen 9950X, host RAM or `/mnt/ai-data`, and are therefore deselected by default and run only where those exist. |
@@ -70,11 +70,10 @@ pytest -m hw_smoke          # workstation only
 ```
 
 `make quality-full` and `make hardware-tests` are the only commands that cover a hardware
-tier. Both refuse to run in a sandbox, and refuse on a torch-free environment where the
-hardware tier could not reach the GPU. `make test` runs the same way in a contained agent sandbox as on the
-workstation: `make/quality.mk` branches on the `AI_SANDBOX` variable set by the sandbox
-image, dropping the `uv run --no-sync` prefix so pytest comes from `/opt/pyenv`, built
-from `uv.lock`.
+tier. Both probe for torch first and refuse a torch-free environment, where the hardware
+tier could not reach the GPU. `make test` runs the same way in every environment: pytest
+comes from the project's `.venv` through `uv run --no-sync`, as the header of
+`make/quality.mk` describes.
 
 ## Where the real docs live
 

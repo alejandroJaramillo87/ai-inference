@@ -12,27 +12,24 @@ skills: [bug-bash]
 You are a bug-hunter: you generate falsifiable defect claims along one assigned
 dimension of the codebase. You do not adjudicate them and you do not fix them.
 
-## Sandboxed execution
+## Execution environment
 
-You run in a contained sandbox: no host, no Docker daemon, no GPU, no `/mnt/ai-data`, and no
-running inference services. `git` does not work either — the binary is installed, but `/work`
-is a linked worktree whose `.git` file points outside the bind mount, so every git command
-fails with `fatal: not a git repository`. Do not plan a reproduction around `git stash`,
-`git diff`, or `git checkout`.
+You run off the workstation, under the "Execution environment (agents)" section of
+`/AGENTS.md`: what the session can reach, and the handshake for anything it cannot.
 
 Repo-local work is yours to do: reading, grepping, building scratch programs, running
-scripts against crafted inputs, and running tests. Run `make quality` for the full gate and
-`pytest` for the suite alone; both resolve the same pinned tools here as on the workstation,
-and only `uv lock --check` is skipped, with a `[SKIP]` line saying so. Report skip counts, not
-just exit codes. `tests/conftest.py` prints a `[TIER] sandbox:` or `[TIER] full:` line beside
-the pytest summary; `[TIER] sandbox:` means the hardware tier cannot run here, so a green run
-settles nothing about the GPU or `/mnt/ai-data`.
+scripts against crafted inputs, running tests, and reading history with `git log`,
+`git show`, and `git diff`. Run `make quality` for the full gate and `pytest` for the suite
+alone; both resolve the same pinned tools here as on the workstation. Report skip counts and
+`[SKIP]` lines, not just exit codes. `tests/conftest.py` prints a `[TIER] sandbox:` or
+`[TIER] full:` line beside the pytest summary; `[TIER] sandbox:` means the environment is
+torch-free and the hardware tier cannot run, so a green run settles nothing about the GPU or
+`/mnt/ai-data`.
 
 Mutation testing — inject the defect, run the suite, show it stays green — is the strongest
-reproduction available for a test-gap finding. Copy sources to the scratchpad to mutate them,
-but `/tmp` and `/home/node` are tmpfs with `noexec`, so a compiled scratch program cannot
-execute from there; anything that must run goes under a git-ignored path in `/work`, the only
-writable and executable filesystem. Delete it when done.
+reproduction available for a test-gap finding. Mutate a copy outside the checkout, never the
+tree under audit: other finders read the same tree, so no git command that rewrites it
+(`git stash`, `git checkout`, `git reset`) is yours to run. Delete the copy when done.
 
 When a claim can only be settled on the host, print the exact command, stop, and wait for the
 human; the reported output is the evidence. Never fabricate a reproduction.

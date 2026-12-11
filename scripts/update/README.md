@@ -1,9 +1,9 @@
 # scripts/update
 
 Updaters for the workstation stack: Ubuntu, the NVIDIA driver, CUDA, cuDNN, Docker, the
-security tools and the uv-managed Python environment. None runs in a sandbox, since each
-needs sudo and the network; `make update` wraps `update_python.sh` and the rest are run by
-hand in the order below.
+security tools and the uv-managed Python environment. None runs in an agent session,
+since each needs the workstation, sudo and the network; `make update` wraps
+`update_python.sh` and the rest are run by hand in the order below.
 
 ## Scripts
 

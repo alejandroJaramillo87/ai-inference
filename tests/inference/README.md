@@ -5,9 +5,10 @@ service's tmpfs mounts in `docker-compose.inference.yaml` and the package pins i
 `docker/vllm-gpu/Dockerfile.vllm-gpu`.
 
 Both modules read the files as text or YAML and assert on what they declare. Nothing here
-builds an image, starts a container, or touches the GPU, so the directory runs in a
-contained agent sandbox. Whether the running service behaves as declared is a host-side
-question: the healthcheck and benchmark evidence the human reports back, not this suite.
+builds an image, starts a container, or touches the GPU, so the directory runs in an
+agent session off the workstation. Whether the running service behaves as declared is a
+host-side question: the healthcheck and benchmark evidence the human reports back, not
+this suite.
 
 ## Test index
 

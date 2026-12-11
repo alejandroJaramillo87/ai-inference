@@ -5,9 +5,10 @@ from a single `pyproject.toml` with standard `[project]` metadata, exact version
 CUDA-specific PyTorch index, and two dependency groups: `dev` and `sandbox`. The lock file
 is `uv.lock`; it replaces the deleted `poetry.lock`.
 
-That one file serves two interpreters. The host environment installs everything; the agent
-image installs the two groups alone. [Which environment installs
-what](#which-environment-installs-what) maps the groups onto their consumers.
+That one file serves two environments. The workstation installs everything; the torch-free
+environment, which agent sessions off the workstation and default worktrees use, installs the
+two groups alone. [Which environment installs what](#which-environment-installs-what) maps
+the groups onto their consumers.
 
 ## Table of Contents
 
@@ -46,9 +47,9 @@ The file uses standard PEP 621 `[project]` metadata and uv-specific tables:
 `/.python-version`.
 
 `package = false` declares the repository a workspace of scripts rather than an installable
-distribution: there is no project to install, only its dependencies. The agent image never
-brings the `[project]` dependencies in, because `--only-group` installs the named groups
-and nothing else.
+distribution: there is no project to install, only its dependencies. The torch-free
+environment never brings the `[project]` dependencies in, because `--only-group` installs
+the named groups and nothing else.
 
 ## Exact-pin policy
 
@@ -103,10 +104,9 @@ The `dev` group holds development-only tools:
 | `types-pyyaml` | 6.0.12.20250915 | Type stubs for PyYAML |
 | `shellcheck-py` | 0.11.0.1 | Shell linter, pinned as a Python wheel |
 
-`shellcheck-py` supplies the shellcheck binary the quality gate runs.
-`/docker/agents/Dockerfile.agents` deliberately omits the apt `shellcheck` package so this
-pinned wheel is the only shellcheck on `PATH`, and the sandbox therefore runs the same
-version as the workstation.
+`shellcheck-py` supplies the shellcheck binary the quality gate runs. The gate reaches it
+through `uv run --no-sync`, which puts `.venv/bin` first on `PATH`, so the pinned wheel wins
+over any system `shellcheck` and every environment that syncs `dev` runs the same version.
 
 `black` is no longer a dependency. `ruff format` replaces it, and `ruff` targets Python
 3.12 (`target-version = "py312"`). `make lint` runs `ruff check .` and `make format` runs
@@ -115,9 +115,9 @@ version as the workstation.
 ## The sandbox dependency group
 
 The `sandbox` group is what a torch-free environment needs beyond `dev` to collect and run
-the suite. A contained agent session has no GPU, so installing torch there would cost a
-multi-gigabyte download for nothing the default selection runs.
-`/docker/agents/Dockerfile.agents` bakes the group into the agent image.
+the suite. An agent session off the workstation has no GPU, and neither does a worktree used
+for non-GPU work, so installing torch there would cost a multi-gigabyte download for nothing
+the default selection runs.
 
 | Package | Version | Role |
 |---------|---------|------|
@@ -146,26 +146,25 @@ default-groups = ["dev", "sandbox"]
 This exists so that a bare `uv sync` cannot be destructive. uv installs the default groups
 and **removes** everything else, so under the stock default of `dev` alone the command would
 uninstall `pyyaml`, and the `tests/inference/` modules would fail collection on a missing
-import. Naming both groups makes the reflexive repair command safe. The tier provisioners
-narrow the set explicitly instead (`make/agents.mk`, and `--only-group` in the agent image).
+import. Naming both groups makes the reflexive repair command safe. The torch-free
+provisioners narrow the set explicitly instead, with `--only-group` (`make/worktree.mk`).
 
 `make install` runs `uv sync --all-groups`, which is the same set stated explicitly.
 
 ## Which environment installs what
 
-One `pyproject.toml` and one `uv.lock` serve two interpreters.
+One `pyproject.toml` and one `uv.lock` serve two environments.
 
 Environments that sync from the lock file:
 
 | Environment | Interpreter | Command |
 |-------------|-------------|---------|
 | Host workstation | `/.venv` | `uv sync --all-groups` (`make install`) |
-| `/docker/agents/Dockerfile.agents` | `/opt/pyenv` | `uv sync --active --frozen --only-group dev --only-group sandbox` |
+| Torch-free: an agent session off the workstation, or a worktree at the default `TIER=sandbox` | `/.venv` | `uv sync --frozen --only-group dev --only-group sandbox` |
 
-The agent image uses `--only-group` rather than `--group` because the latter adds the groups
-*to* the `[project]` dependencies, which would pull torch and the whole CUDA stack into an
-image that is deliberately torch-free. It is also the image whose interpreter uv downloads,
-which is why it sets `UV_PYTHON_INSTALL_DIR`.
+The torch-free environment uses `--only-group` rather than `--group` because the latter adds
+the groups *to* the `[project]` dependencies, which would pull torch and the whole CUDA stack
+into an environment that is deliberately torch-free.
 
 Environments that do not use the lock file:
 
@@ -175,10 +174,9 @@ Environments that do not use the lock file:
 
 The deviation is deliberate and recorded as a comment in the Dockerfile itself.
 
-Environments with no Python at all: `/docker/llama-cpu/Dockerfile.cpu`, the runtime stage of
-`/docker/llama-gpu/Dockerfile.llama-gpu`, and `/docker/agents/proxy/Dockerfile.proxy`. The
-llama-gpu builder installs `python3` as a llama.cpp build dependency, and none of it survives
-into the runtime stage. The inference engines are compiled binaries; Python drives them from
+Environments with no Python at all: `/docker/llama-cpu/Dockerfile.cpu` and the runtime stage
+of `/docker/llama-gpu/Dockerfile.llama-gpu`. The llama-gpu builder installs `python3` as a
+llama.cpp build dependency, and none of it survives into the runtime stage. The inference engines are compiled binaries; Python drives them from
 outside the container.
 
 The host `.venv` is never copied into an image. `/.dockerignore` excludes it, because the

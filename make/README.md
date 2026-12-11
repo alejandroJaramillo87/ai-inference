@@ -19,7 +19,6 @@ fragment defines them; a rule without a `##` comment is internal and is not list
 
 | Fragment | Section | Targets |
 |----------|---------|---------|
-| `agents.mk` | Agent Tooling (OpenCode / Claude Code parity) | `agent-parity`, `agent-sync`, `command-sync`, `agent-usage`, `agent-preflight`, `agent-versions`, `agent-skeptic-test`, `agent-role-tests`, `worktree-clean`, `worktree-ls`, `agent-run`, `agent-sandbox`, `agent-sandbox-build`, `agent-sandbox-clean`, `agent-export` |
 | `cleanup.mk` | Cleanup & Maintenance | `clean`, `prune`, `rebuild`, `reset` |
 | `help.mk` | Help | `help` |
 | `ops.mk` | Monitoring & Debugging | `status`, `logs`, `logs-gpu`, `logs-cpu`, `logs-ui`, `logs-vllm`, `health`, `shell-gpu`, `shell-cpu`, `shell-vllm`, `update-models`, `list-models` |
@@ -27,5 +26,6 @@ fragment defines them; a rule without a `##` comment is internal and is not list
 | `quality.mk` | Testing & Code Quality | `test`, `lint`, `format`, `quality`, `quality-full`, `hardware-tests` |
 | `quickstart.mk` | Quick Start Commands | `demo`, `dev` |
 | `services.mk` | Service Management | `up`, `down`, `restart`, `gpu-up`, `vllm-up`, `cpu-up`, `ui-up` |
+| `worktree.mk` | Worktrees (parallel non-GPU work; see AGENTS.md) | `worktree-clean`, `worktree-ls` |
 
 <!-- inventory:fragments:end -->

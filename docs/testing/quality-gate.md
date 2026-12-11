@@ -1,10 +1,10 @@
 # Quality gate
 
 `make quality` is the pre-push gate, mandatory for humans and agents alike. It is the same
-command on the workstation and in a contained agent sandbox; this document covers what it
-runs, and what a sandbox run does not cover. It never runs pytest: `make test` is the suite
-([test-suite.md](test-suite.md)) and `make quality-full` is the workstation superset that
-adds the suite and the hardware tiers ([hardware-tiers.md](hardware-tiers.md)).
+command on the workstation and in an agent session off it; this document covers what it
+runs, and what a run off the workstation does not cover. It never runs pytest: `make test`
+is the suite ([test-suite.md](test-suite.md)) and `make quality-full` is the workstation
+superset that adds the suite and the hardware tiers ([hardware-tiers.md](hardware-tiers.md)).
 
 The recipe in `make/quality.mk` is the source of truth for the step list. When this document
 disagrees with it, the recipe is right.
@@ -83,39 +83,39 @@ passed.
 
 ## One gate, two environments
 
-Run `make quality` the same way in both. The difference is resolved inside `make/quality.mk`,
-which reads the `AI_SANDBOX` marker the sandbox image sets:
+Run `make quality` the same way in both, and nothing in the recipe asks which one it is in.
+Each environment reaches its tools through the repository's `.venv` with `uv run --no-sync`,
+which runs what is already provisioned rather than re-resolving; the two differ only in what
+was synced into it:
 
-- **Workstation** — tools come from `.venv` via `uv run --no-sync`, which runs what is already
-  provisioned rather than re-resolving, so no step touches the network. A preflight refuses
-  the run when `.venv` is missing or points at an interpreter that no longer exists, because
-  `uv --no-sync` would otherwise recreate it empty. The preflight proves the interpreter
-  exists, not that the installed set is the locked set: `--no-sync` never reconciles the two,
-  and the hardware smoke tier's `test_venv_lock.py` is what names a package the lock has
-  dropped.
-- **Sandbox** — tools are invoked from `PATH`. The image builds `/opt/pyenv` with
-  `uv sync --frozen --only-group dev --only-group sandbox` against `uv.lock`, so the versions
-  are the workstation's by construction rather than by transcription. There is no `.venv` to
-  confuse matters: `docker-compose.agents.yaml` masks it with a tmpfs, so the workstation's
-  venv is neither readable nor writable from inside.
+- **Workstation** — `make install` syncs core and every dependency group, torch included.
+- **Torch-free** — the `dev` and `sandbox` groups only: an agent session off the workstation,
+  or a worktree at the default `TIER=sandbox`. The versions are the workstation's by
+  construction, because both sync from `uv.lock` ([Provisioning](#provisioning)).
 
-One step cannot run in a sandbox, and says so rather than being silently absent:
+In both, a preflight refuses the run when `.venv` is missing or points at an interpreter that
+no longer exists, because `uv run --no-sync` would otherwise recreate it empty. The preflight
+proves the interpreter exists, not that the installed set is the locked set: `--no-sync`
+never reconciles the two, and the hardware smoke tier's `test_venv_lock.py` is what names a
+package the lock has dropped.
+
+Every step runs in both environments, `uv lock --check` included, and so does `make test`.
+The only `[SKIP]` lines are the two halves of `check_runbook_entries.py`, printed on any
+machine until a runbook entry names a check and is marked `VERIFIED`:
 
 ```
-[SKIP] uv lock --check: resolving the lock reaches the pytorch cu130 index, which the
-       sandbox egress allowlist does not carry. The workstation gate covers it.
+[SKIP] runbook-entries: no runbook names a check yet; nothing to resolve
+[SKIP] runbook-entries: no entry is VERIFIED yet; no evidence to check
 ```
 
-Everything else runs, and so does `make test`. Rebuild the image with
-`make agent-sandbox-build` after changing `docker/agents/Dockerfile.agents` or `uv.lock`.
+Any other `[SKIP]` is a degraded run.
 
 Prefer `mypy --no-incremental` when the result matters: a warm `.mypy_cache` makes the
 incremental run non-deterministic, and the same command can pass incrementally while failing
 under `--no-incremental`.
 
-What stays workstation-only is the lock check above, GPU work, the service healthchecks,
-and anything under `/mnt/ai-data`. **Re-run `make quality`
-on the workstation before every push regardless: the sandbox proves the code, not the
+What stays workstation-only is GPU work, the hardware tier, the service healthchecks, and
+anything under `/mnt/ai-data`. **A green run off the workstation proves the code, not the
 hardware.**
 
 ## Provisioning
@@ -129,9 +129,12 @@ Provision a worktree with `make worktree-<name> TIER=full` when it will run the 
 or GPU work. The default `TIER=sandbox` is torch-free, so it runs the whole default selection
 but cannot reach the GPU: the hardware tier is the part it cannot run. The suite states which
 tier it was beside the summary, and `make quality-full` refuses the torch-free tier outright
-([test-suite.md](test-suite.md)).
+([test-suite.md](test-suite.md)). An agent session off the workstation syncs the same two
+groups into its own `.venv`; the command is in
+[../os/python/uv-dependencies.md](../os/python/uv-dependencies.md#the-sandbox-dependency-group).
 
 ## Related
 
 - [README.md](README.md) — the testing strategy this gate is one layer of
-- [../agents/README.md](../agents/README.md) — the agent sandbox itself
+- [../../AGENTS.md](../../AGENTS.md#execution-environment-agents) — what an agent session off
+  the workstation can and cannot run

@@ -4,7 +4,7 @@ Unit tests for the `common/` package: the `Printer` status contract in `common/o
 The directory mirrors the package it tests, one module per source module.
 
 Nothing here touches the GPU, Docker, or a running service, so the whole directory runs in
-a contained agent sandbox.
+an agent session off the workstation.
 
 The sibling `tests/docs/` suite covers the documentation gates in `scripts/docs/`, and
 `tests/utils/` covers the host-environment reporters in `scripts/utils/`. Both drive

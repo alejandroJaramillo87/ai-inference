@@ -1,17 +1,24 @@
-"""Tests for the permission policy in .claude/settings.json.
+"""Tests for the permission policy and hooks in .claude/settings.json.
 
 The allow list is expected to grow; the deny list is not. Nothing else in the
 suite asserted on either, so an edit that dropped a deny rule while widening an
 allow rule would have gone in green. These tests are the cheapest guard against
 that, and they exist because the read allow-list was widened on 2026-08-08.
+
+The hooks are pinned for the same reason from the other side: test_guard.py
+proves guard.sh blocks what it should, which is worth nothing once the hook
+that runs it is unregistered or names a script that no longer exists.
 """
 
 import json
+import os
 
 import pytest
 
 SETTINGS = ".claude/settings.json"
 LOCAL_SETTINGS = ".claude/settings.local.json"
+PROJECT_DIR = "$CLAUDE_PROJECT_DIR/"
+GUARD = PROJECT_DIR + "scripts/agents/guard.sh"
 
 
 @pytest.fixture
@@ -72,3 +79,42 @@ def test_the_two_settings_files_do_not_overlap(settings, local_settings):
     tracked = set(settings["permissions"]["allow"])
     local = set(local_settings.get("permissions", {}).get("allow", []))
     assert not tracked & local
+
+
+def hook_commands(settings):
+    """Every (event, matcher, command) triple the settings file registers."""
+    return [
+        (event, group.get("matcher", ""), hook["command"])
+        for event, groups in settings.get("hooks", {}).items()
+        for group in groups
+        for hook in group.get("hooks", [])
+        if hook.get("type") == "command"
+    ]
+
+
+def test_the_guard_hook_is_registered(settings):
+    """guard.sh sees through the indirection the permission matcher cannot.
+
+    It runs on every tool whose input can name a file, so a narrowed matcher
+    is a hole in the floor rather than a tidier rule.
+    """
+    assert ("PreToolUse", "Bash|Read|Edit|Write", GUARD) in hook_commands(settings)
+
+
+def test_every_project_hook_script_exists(settings, repo_root):
+    """A hook whose script is gone fails on every event it is registered for.
+
+    Claude Code reports that failure and carries on, so nothing else in the
+    suite would notice. Deleting a script means deleting its hook in the same
+    change.
+    """
+    scripts = [
+        (event, command.removeprefix(PROJECT_DIR).split()[0])
+        for event, _, command in hook_commands(settings)
+        if command.startswith(PROJECT_DIR)
+    ]
+    assert scripts, "no hook runs a project script; the guard hook is missing"
+    for event, rel in scripts:
+        path = repo_root / rel
+        assert path.is_file(), f"{event} hook names {rel}, which does not exist"
+        assert os.access(path, os.X_OK), f"{event} hook names {rel}, not executable"

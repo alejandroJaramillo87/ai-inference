@@ -84,7 +84,6 @@ until the next import.
 `PATH` carries none of the project's dependencies, which is the same trap pyenv creates
 (see [Retire the old pyenv and Poetry
 toolchain](#retire-the-old-pyenv-and-poetry-toolchain)).
-`docker/agents/Dockerfile.agents` pins both variables for the same reason.
 
 ## Sync the environment
 

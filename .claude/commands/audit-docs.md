@@ -1,8 +1,6 @@
 ---
 description: Sweep a docs subtree against the Dockerfile/compose truth and return a drift list
 argument-hint: <docs-path>
-agent: doc-auditor
-subtask: true
 allowed-tools: Read, Glob, Grep, Bash, Task
 ---
 Delegate to the doc-auditor subagent (isolated context). Detection and repair are
@@ -11,11 +9,10 @@ separate roles: doc-auditor reports the drift, doc-writer fixes it in a later pa
 Audit the documentation under `$ARGUMENTS` against the actual source of truth:
 
 - `docker-compose.inference.yaml` — the default stack (llama-cpu, llama-gpu, vllm-gpu,
-  open-webui). It declares no compose profiles.
-- `docker-compose.agents.yaml` — the agent sandbox. Docs under `docs/sandbox/` are governed
-  by this file, **not** by the inference compose file; auditing them against the inference
-  file alone checks the wrong source.
-- `docker/*/Dockerfile*`, and `Makefile` for any documented target.
+  open-webui). It declares no compose profiles. Docs under `docs/sandbox/` describe this
+  stack too, so they are governed by it.
+- `docker/*/Dockerfile*`, and `Makefile` with the `make/*.mk` files it includes for any
+  documented target.
 
 Check every factual claim in those docs — service names, external/internal ports, image
 tags and versions, mounted paths, environment variables, and commands — against what the

@@ -7,10 +7,10 @@ costs a grep, a wrong target costs the afternoon spent believing the tool is
 broken. Renaming a target is cheap and touches one line of one .mk file, so the
 documentation that names it is exactly the thing nobody thinks to update.
 
-Target discovery is lexical. `make help` cannot be shelled out to from a contained
-agent sandbox without pulling in the whole Makefile's variable expansion, and the
-target set is a set of literal rule heads, so a regex over make/*.mk reproduces it
-exactly. Two shapes need care and are handled in collect_targets(): pattern rules
+Target discovery is lexical. Shelling out to `make help` would pull in the whole
+Makefile's variable expansion and a working `make` for a question about text, and
+the target set is a set of literal rule heads, so a regex over make/*.mk reproduces
+it exactly. Two shapes need care and are handled in collect_targets(): pattern rules
 (`worktree-%`), which stand for a family rather than a name, and the huge-page
 interceptor's own Makefile, which carries no `##` comments and no help target at all.
 
@@ -63,12 +63,12 @@ RULE = re.compile(r"^([a-zA-Z0-9_%][a-zA-Z0-9_%-]*)\s*:(?!=)")
 FENCE = re.compile(r"^(?:\s*)(?:```|~~~)")
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 
-# `make <target>`, taking the first word only so `make agent-run AGENT=...`
-# checks `agent-run`. The leading charset excludes `-`, so
+# `make <target>`, taking the first word only so `make hardware-tests HW=full`
+# checks `hardware-tests`. The leading charset excludes `-`, so
 # `make -C docker/llama-cpu/hugepages test` is skipped rather than checked
 # against the flag: attributing a -C invocation to the right Makefile is more
 # machinery than the failure mode justifies. The trailing group catches a glob,
-# because documents refer to whole families (`make agent-*`) and a family is
+# because documents refer to whole families (`make logs-*`) and a family is
 # not a target name.
 INVOCATION = re.compile(r"\bmake\s+([a-z0-9][a-z0-9_-]*)(\*?)")
 
@@ -79,14 +79,11 @@ INVOCATION = re.compile(r"\bmake\s+([a-z0-9][a-z0-9_-]*)(\*?)")
 # where the document says so in the same breath.
 KNOWN_ABSENT: set[tuple[str, str]] = set()
 
-# Exempt by name, each for a stated reason.
-EXEMPT_FILES = {
-    # A fixture whose claims are wrong on purpose: the doc-auditor acceptance
-    # test grades an agent on finding the drift planted in it. Its own header
-    # says "do not correct the claims below". Gating it would force the fixture
-    # to be repaired, which destroys the test.
-    "tests/agents/drifted_doc.md",
-}
+# Exempt by name, each for a stated reason. Empty since 2026-12-11, when the
+# one entry -- a fixture whose wrong claims an agent acceptance test graded --
+# was deleted with that test. Kept as a mechanism: a fixture that must name a
+# target wrongly on purpose belongs here rather than in KNOWN_ABSENT.
+EXEMPT_FILES: set[str] = set()
 
 
 def collect_targets(root: Path) -> set[str]:
@@ -143,7 +140,7 @@ def extract_refs(text: str) -> list[tuple[int, str]]:
         haystacks = [line] if in_fence else CODE_SPAN.findall(line)
         for haystack in haystacks:
             for name, glob in INVOCATION.findall(haystack):
-                # `make agent-*` and the placeholder form `make worktree-<name>`
+                # `make logs-*` and the placeholder form `make worktree-<name>`
                 # name a family, not a target. Both reach here truncated at the
                 # metacharacter, so a trailing hyphen is the same signal.
                 if glob or name.endswith("-"):

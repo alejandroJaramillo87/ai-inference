@@ -17,8 +17,8 @@ skip ahead:
 2. Implement — make the change described by task `$2`, touching only the files it names.
 3. Acceptance-check — if the check is repo-local (no GPU, service, or host Docker), run
    it and show the full output. Run it verbatim; `make quality`, `make test`, and `pytest`
-   behave identically in a sandbox and on the workstation, so no substitution is needed. Say
-   so if you substitute anyway. If it is host-side, print the exact command,
+   are the same commands in the session as on the workstation, so no substitution is needed.
+   Say so if you substitute anyway. If it is host-side, print the exact command,
    stop, and wait for the human to run it and report the output; record the reported
    command and output verbatim. If the check fails, fix and repeat; do not proceed on a
    failing check and never mark the task done without observed or human-reported passing

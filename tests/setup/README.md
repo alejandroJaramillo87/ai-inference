@@ -3,8 +3,8 @@
 Tests for the one-time provisioning scripts in `scripts/setup/`.
 
 The scope is deliberately narrow. Every install path in those scripts needs sudo, the host
-filesystem, or the GPU, so none of them can run in a sandbox and none is exercised here —
-they stay verified by review and by the human running them, as
+filesystem, or the GPU, so none of them is safe to run from the suite and none is exercised
+here — they stay verified by review and by the human running them, as
 [../../scripts/README.md](../../scripts/README.md) describes. The `--help` path is the one
 exception: it touches nothing, so it is the part the suite can hold to the style guide.
 

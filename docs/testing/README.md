@@ -7,15 +7,15 @@ the pages below own the detail.
 ## The three commands
 
 There is no continuous integration and no git hook. Every check runs from `make`, on the
-workstation or in a contained agent sandbox, and `make quality` is mandatory before every
+workstation or in an agent session off it, and `make quality` is mandatory before every
 push by convention, for humans and agents alike (`AGENTS.md`). The three commands cover
 three different amounts of ground, and the cheapest is the one everyone reaches for:
 
 | Command | Runs | Proves | Where |
 |---------|------|--------|-------|
-| `make test` | the pytest suite with the hardware tiers deselected | the code agrees with its tests, in whichever environment tier the `[TIER]` line reports | workstation and sandbox |
-| `make quality` | format, lint, types, the lockfile, eleven documentation gates and shellcheck; never pytest | the code is clean and the documentation resolves against the tree | workstation and sandbox; the sandbox adds one `[SKIP]` |
-| `make quality-full` | `quality`, then `test`, then the `hw_smoke` tier; `HW=full` adds the deeper tier | the hardware does what the sandbox halves assumed | workstation only; refuses elsewhere |
+| `make test` | the pytest suite with the hardware tiers deselected | the code agrees with its tests, in whichever environment tier the `[TIER]` line reports | workstation and agent session |
+| `make quality` | format, lint, types, the lockfile, eleven documentation gates and shellcheck; never pytest | the code is clean and the documentation resolves against the tree | workstation and agent session |
+| `make quality-full` | `quality`, then `test`, then the `hw_smoke` tier; `HW=full` adds the deeper tier | the hardware does what a torch-free run assumed | workstation only; refuses a torch-free environment |
 
 ## The layers
 
@@ -30,7 +30,6 @@ Each layer has one command and one owner. Read the owner, not this table.
 | The pytest suite | `make test` | unit tests for `common/`, the scripts driven as subprocesses, the agent tooling, the documentation gates, and static checks of the inference compose file and the `vllm-gpu` image | [test-suite.md](test-suite.md) |
 | Hardware tiers | `make quality-full`, `HW=full`; one tier on its own with `make hardware-tests` | the workstation itself: the GPU, the CPU, RAM, the data SSD and the locked environment | [hardware-tiers.md](hardware-tiers.md) |
 | Verification runbooks | executed by hand, pasted verbatim | evidence, not tests: what the workstation was observed to do, with a ledger of the bugs it surfaced | [../verification/README.md](../verification/README.md) |
-| Agent role acceptance | `make agent-role-tests` | each QA subagent role refuses the plausible wrong answer; spends tokens, outside pytest | [../../tests/agents/README.md](../../tests/agents/README.md) |
 
 ## Principles that recur
 
@@ -40,9 +39,9 @@ checked nothing is indistinguishable from one that passed.
 
 **Read the output, not only the exit code.** The suite prints `[TIER] sandbox` or
 `[TIER] full` beside its summary, and `quality` prints `[SKIP]` for what it did not check:
-`uv lock --check` in a sandbox, whose egress cannot reach the cu130 index, and the two
-runbook-entries halves on any machine until a runbook entry names a check and is VERIFIED.
-Any other `[SKIP]` is a degraded run. A green run with skips in it is the weaker result.
+the two runbook-entries halves, on any machine, until a runbook entry names a check and is
+VERIFIED. Any other `[SKIP]` is a degraded run. A green run with skips in it is the weaker
+result.
 
 **One variable per question.** `HW=smoke|full` selects which hardware tier
 `quality-full` runs; `SUITE=platform|all` selects which subsystem `hardware-tests` runs;
@@ -73,5 +72,5 @@ is written down in [doc-gates.md](doc-gates.md).
   directories
 - [../../scripts/docs/README.md](../../scripts/docs/README.md) — the documentation gates
   as scripts: conventions and what to edit when
-- [../agents/README.md](../agents/README.md) — the sandbox, and how it is provisioned from
-  `uv.lock`
+- [../agents/workflows.md](../agents/workflows.md) — the worktree lifecycle, and the `TIER`
+  a worktree's venv is provisioned at from `uv.lock`

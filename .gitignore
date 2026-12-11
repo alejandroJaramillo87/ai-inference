@@ -8,8 +8,8 @@ env/
 venv/
 .venv
 .pytest_cache/
-# pytest tmp_path base, used only where the default temp dir is mounted noexec
-# (the agent sandbox); see the probe in tests/conftest.py
+# pytest tmp_path base, used only where the default temp dir is mounted noexec;
+# see the probe in tests/conftest.py
 .pytest-tmp/
 
 # Environment variables
@@ -34,46 +34,42 @@ Thumbs.db
 # Compiled binaries
 scripts/optimizations/copy_to_hugetlbfs
 
-# Model weights staged inside the worktree for agent-sandbox sessions. The
-# sandbox mounts only the worktree, so a checkpoint has to live here to be
-# reachable; multi-GB binaries must never reach a commit.
-# Leading slash matters: a bare `models/` would match a directory of that name at
-# any depth, not only the staging directory at the root.
-/models/
+# Model weights live on the data SSD, never in a checkout; these catch a stray
+# checkpoint before a multi-GB binary reaches a commit.
 *.gguf
 *.safetensors
+
+# Directories the removed agent sandbox (2026-12-11) wrote into a checkout: model
+# weights staged under /models/ and exported transcripts under /logs/. Nothing
+# writes them now, but a checkout that still holds them must not commit them, and
+# the inventory gate skips an anchored ignored directory instead of demanding a
+# README for it. Delete them when convenient. The leading slash confines each rule
+# to the root.
+/models/
+/logs/
 
 # Claude Code per-session runtime state. The lock records a live sessionId, pid,
 # and acquisition time; it is regenerated every session and must never be
 # committed. settings.local.json is per-checkout permission state, accreted by
-# approving prompts with "don't ask again": the host copy and every sandbox
-# worktree copy answer different questions, so tracking it would merge two
-# policies into one that nobody decided. Standing policy belongs in
-# .claude/settings.json, which is tracked. Everything else under .claude/ --
-# agents, commands, skills, and agent-memory -- is version-controlled on purpose.
+# approving prompts with "don't ask again": every checkout and worktree answers
+# different questions, so tracking it would merge several policies into one that
+# nobody decided. Standing policy belongs in .claude/settings.json, which is
+# tracked. Everything else under .claude/ -- agents, commands, skills, and
+# agent-memory -- is version-controlled on purpose.
 .claude/scheduled_tasks.lock
 .claude/settings.local.json
-
-# Repo-local agent workflow state, not run data -- tied to a checkout rather than to the
-# workstation, which is why it is not under /mnt/ai-data:
-#   logs/sessions/  exported agent transcripts (make agent-export, SESSIONS_DIR)
-# Leading slash matters: a bare `logs/` would also match a logs/ directory at any depth.
-/logs/
 
 # Temporary files
 *.tmp
 *.bak
 CLEANUP_PLAN.md
 
-# Agent tooling state (token usage ledger written by usage.ts)
-.agent-state/
-
 # Lint cache
 .ruff_cache/
 .coverage
 
-# Scratch Node installs. .opencode/package.json, the OpenCode plugin manifest, is
-# tracked on purpose and unaffected: an ignore rule only stops untracked files.
+# Scratch Node installs. Nothing in the tree is a Node package, so any of these is
+# the residue of a stray `npm install`.
 node_modules/
 package-lock.json
 package.json

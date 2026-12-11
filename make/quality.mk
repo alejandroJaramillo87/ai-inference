@@ -2,23 +2,21 @@
 
 .PHONY: format lint quality quality-full hardware-tests test
 
-# How a Python tool is reached. The two environments hold the same pinned
-# versions in different places, so the difference is resolved here once rather
-# than by every caller:
+# How a Python tool is reached. Two environments run these targets, and both hold the
+# pinned tools in the project's .venv:
 #
-#   workstation  .venv provisioned from the dev group; --no-sync runs what is
-#                already there instead of re-resolving (no network, no writes).
-#   sandbox      the image bakes uv, CPython, and the dev-group pins onto PATH,
-#                and docker-compose.agents.yaml masks .venv precisely so no one
-#                resolves the workstation's. AI_SANDBOX is set by the image.
+#   workstation  `make install` provisions core and every group, torch included.
+#   torch-free   the dev and sandbox groups only, synced with
+#                `uv sync --only-group dev --only-group sandbox`: an agent session
+#                off the workstation, or a `make worktree-<name>` worktree at the
+#                default TIER=sandbox.
 #
-# The consequence worth stating: `make quality` is the same command in both, so
-# nothing downstream needs to know which one it is running in.
-ifdef AI_SANDBOX
-RUN_PY :=
-else
+# --no-sync runs what is already installed instead of re-resolving (no network, no
+# writes). The consequence worth stating: `make quality` is the same command in both,
+# so nothing downstream needs to know which one it is running in. The hardware tier
+# is the one part the torch-free environment cannot run, and quality-full and
+# hardware-tests each probe for torch and refuse it by name.
 RUN_PY := uv run --no-sync
-endif
 
 test: ## Run tests (if available)
 	$(RUN_PY) pytest -v
@@ -32,7 +30,8 @@ format: ## Format code with ruff
 # Deterministic pre-push gate: every tool version comes from the pinned dev
 # group and no step touches the network.
 # shellcheck gates at warning severity: info/style hits in host entrypoints are
-# dominated by intentional word-splitting the sandbox cannot safely rewrite.
+# dominated by intentional word-splitting that cannot be rewritten safely without the
+# host to exercise the result.
 #
 # check_doc_refs.py fails the gate when a document names a repository path that does not
 # exist. It is here rather than in `make test` because this is the target that runs before
@@ -93,10 +92,10 @@ format: ## Format code with ruff
 # one version in both. `uv lock --check` proves one resolution is internally consistent, not
 # that two literal `==` strings agree: when the sandbox group re-pinned core packages so a
 # torch-free environment could collect the suite, bumping a core pin left the sandbox copy
-# behind silently -- surfacing later as a sandbox that resolves differently from the
-# workstation, which is the worst place to have an unexplained difference. Exact pins only: a
-# package pinned in one section and left free in another is normal, and only two exact pins
-# can contradict each other.
+# behind silently -- surfacing later as a torch-free environment that resolves differently
+# from the workstation, which is the worst place to have an unexplained difference. Exact
+# pins only: a package pinned in one section and left free in another is normal, and only
+# two exact pins can contradict each other.
 #
 # check_command_prompts.py reads the command blocks the other doc gates take their
 # invocations from, and fails when one carries a `$ ` prompt marker: pasted into a shell,
@@ -115,7 +114,7 @@ format: ## Format code with ruff
 # diffs against what is committed, printing the difference rather than only reporting
 # one. It also holds the hubs complete: under each hub root the gate names, every directory
 # carries a README with a table, so a new one fails the gate until it is documented. It
-# needs no torch and no collected session, so it runs in the sandbox.
+# needs no torch and no collected session, so it runs in the torch-free environment.
 #
 # check_toc.py is the same pattern applied to a document's own index. The list between
 # a toc marker pair is rendered by scripts/docs/gen_toc.py from the document's H2 and H3
@@ -124,12 +123,13 @@ format: ## Format code with ruff
 # states: a living document over 500 words with four or more sections carries the pair,
 # and one that grows past it fails until `gen_toc.py <file>` adds it. Frozen records are
 # outside both rules, by the same paths every other gate exempts, because a frozen
-# record is never edited. It reads the files' own lines, so it runs in the sandbox.
+# record is never edited. It reads the files' own lines, so it runs in the torch-free
+# environment.
 #
-# Shell files are enumerated with find, not `git ls-files`. The git form fails in a
-# contained agent sandbox (/work is a linked worktree whose gitdir is outside the bind
-# mount), and because it sat on the left of a pipe the recipe's status came from xargs --
-# shellcheck ran on zero files and the gate reported success having linted nothing. The
+# Shell files are enumerated with find, not `git ls-files`. The git form once ran where
+# git could not discover the repository, and because it sat on the left of a pipe the
+# recipe's status came from xargs -- shellcheck ran on zero files and the gate reported
+# success having linted nothing. find also lints a new script before it is staged. The
 # empty-set guard below makes that failure mode loud instead of silent.
 #
 # The preflight exists because uv's response to a venv whose interpreter has gone
@@ -137,9 +137,8 @@ format: ## Format code with ruff
 # is then installed, so the first step wipes the environment and every later step
 # dies on a missing tool -- and the gate has to be followed by `make install` to
 # undo what it did. Checking first turns that into a named error that changes
-# nothing. Skipped in a sandbox, which has no .venv by design.
+# nothing. It runs in both environments, since each reaches its tools through .venv.
 quality: ## Run the full quality gate (format check, lint, mypy, lock check, doc refs, retired names, make targets, doc counts, KB refs, runbook entries, runbook ids, pin parity, command prompts, inventory, toc, shellcheck)
-ifndef AI_SANDBOX
 	@if [ ! -x .venv/bin/ruff ] || [ ! -e "$$(readlink -f .venv/bin/python 2>/dev/null)" ]; then \
 	  printf '[ERROR] .venv is missing, incomplete, or points at an interpreter that no longer exists\n'; \
 	  printf '  Running the gate now would delete and recreate it empty, losing every installed package.\n'; \
@@ -147,20 +146,15 @@ ifndef AI_SANDBOX
 	  printf '    interpreter: %s\n' "$$(readlink -f .venv/bin/python 2>/dev/null || echo '<no .venv/bin/python>')"; \
 	  printf '    home:        %s\n' "$$(sed -n 's/^home = //p' .venv/pyvenv.cfg 2>/dev/null || echo '<no pyvenv.cfg>')"; \
 	  printf '    ruff:        %s\n' "$$([ -x .venv/bin/ruff ] && echo present || echo missing)"; \
-	  printf '  A home under /opt or /usr/local means a container wrote this venv, not the workstation.\n'; \
+	  printf '  A home that does not exist on this machine means another machine or a container wrote this venv.\n'; \
 	  printf '  Solution: provision it\n'; \
 	  printf '  Command: make install\n'; \
 	  exit 1; \
 	fi
-endif
 	$(RUN_PY) ruff format --check .
 	$(RUN_PY) ruff check .
 	$(RUN_PY) mypy
-ifdef AI_SANDBOX
-	@printf '[SKIP] uv lock --check: resolving the lock reaches the pytorch cu130 index, which the sandbox egress allowlist does not carry. The workstation gate covers it.\n'
-else
 	uv lock --check
-endif
 	$(RUN_PY) python scripts/docs/check_doc_refs.py
 	$(RUN_PY) python scripts/docs/check_retired_names.py
 	$(RUN_PY) python scripts/docs/check_make_targets.py
@@ -186,7 +180,7 @@ endif
 # minutes, no model downloads, temporary-directory writes only. full may allocate
 # near-capacity VRAM, so it is opt-in -- a gate nobody will run is not a gate.
 #
-# Deliberately not named TIER. make/agents.mk already owns that variable with a different
+# Deliberately not named TIER. make/worktree.mk already owns that variable with a different
 # accepted set (sandbox|full) and a `?=` default; a second `?=` in this file would win by
 # include order and silently hand `worktree-%` a value it rejects.
 HW ?= smoke
@@ -207,13 +201,6 @@ SUITE ?= all
 # checking it at its source rather than grepping the printed line keeps the gate from
 # depending on the wording of a terminal-summary string that no test pins.
 quality-full: ## Run the whole gate: quality, the suite, and the hardware smoke tier (HW=smoke|full)
-ifdef AI_SANDBOX
-	@printf '[ERROR] quality-full: this target requires the workstation\n'; \
-	printf '  Found: AI_SANDBOX is set, so there is no GPU, no /mnt/ai-data, and no running services.\n'; \
-	printf '  Solution: run the sandbox-executable half here, then run this on the workstation\n'; \
-	printf '  Command: make quality\n'; \
-	exit 1
-else
 	@case "$(HW)" in \
 	  smoke|full) ;; \
 	  *) printf '[ERROR] quality-full: unknown HW: %s\n' "$(HW)"; \
@@ -225,7 +212,7 @@ else
 	@$(RUN_PY) python -c 'import torch' 2>/dev/null || { \
 	  printf '[ERROR] quality-full: torch is not importable, so the hardware tier cannot reach the GPU\n'; \
 	  printf '  Found: the environment is the torch-free sandbox tier; the run would report [TIER] sandbox\n'; \
-	  printf '  Solution: provision the full environment\n'; \
+	  printf '  Solution: run it on the workstation with the full environment; an agent session hands it to the human\n'; \
 	  printf '  Command: make install\n'; \
 	  exit 1; \
 	}
@@ -236,7 +223,6 @@ else
 	  printf '[RUN] hardware full tier: near-capacity VRAM\n'; \
 	  $(RUN_PY) pytest -m hw_full -v; \
 	fi
-endif
 
 # One hardware tier on its own, for the runs that are not the whole gate: a session
 # checking the card has no reason to pay for `make quality` and the suite first. Selection
@@ -245,13 +231,6 @@ endif
 # re-enable every tier, because a command-line -m replaces addopts rather than adding to
 # it. The refusals are quality-full's, for the same reasons.
 hardware-tests: ## Run one hardware tier on its own (HW=smoke|full SUITE=platform|all)
-ifdef AI_SANDBOX
-	@printf '[ERROR] hardware-tests: this target requires the workstation\n'; \
-	printf '  Found: AI_SANDBOX is set, so there is no GPU, no /mnt/ai-data, and no running services.\n'; \
-	printf '  Solution: run the sandbox-executable half here, then run this on the workstation\n'; \
-	printf '  Command: make test\n'; \
-	exit 1
-else
 	@case "$(HW)" in \
 	  smoke|full) ;; \
 	  *) printf '[ERROR] hardware-tests: unknown HW: %s\n' "$(HW)"; \
@@ -270,11 +249,10 @@ else
 	@$(RUN_PY) python -c 'import torch' 2>/dev/null || { \
 	  printf '[ERROR] hardware-tests: torch is not importable, so the hardware tier cannot reach the GPU\n'; \
 	  printf '  Found: the environment is the torch-free sandbox tier; the run would report [TIER] sandbox\n'; \
-	  printf '  Solution: provision the full environment\n'; \
+	  printf '  Solution: run it on the workstation with the full environment; an agent session hands it to the human\n'; \
 	  printf '  Command: make install\n'; \
 	  exit 1; \
 	}
 	@if [ "$(SUITE)" = all ]; then expr="hw_$(HW)"; else expr="hw_$(HW) and $(SUITE)"; fi; \
 	printf '[RUN] hardware tests: -m "%s"\n' "$$expr"; \
 	$(RUN_PY) pytest -m "$$expr" tests/hardware -v
-endif

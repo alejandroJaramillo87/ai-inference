@@ -274,8 +274,9 @@ def check_running_interpreter(out: Printer) -> bool:
     fact about the environment, and is indistinguishable from a genuinely broken
     install. Refuse instead of answering the wrong question.
 
-    Any virtual environment passes, not this project's alone: the agent sandbox
-    runs its own at /opt/pyenv.
+    Any virtual environment passes, not this project's alone: a
+    `make worktree-<name>` checkout carries its own .venv, and which packages an
+    environment holds is the question the checks below answer.
     """
     if sys.prefix != sys.base_prefix:
         return True

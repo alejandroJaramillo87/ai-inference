@@ -33,16 +33,16 @@ pytest -k defect             # one selection
 scripts under `scripts/` driven as subprocesses through the `run_script` fixture, the agent
 tooling and the Makefile worktree targets in a throwaway repository, static checks of the
 inference compose file and the `vllm-gpu` image, and the documentation gates on scratch
-trees and then on the real tree. `make test` runs the same way in a sandbox as on the
-workstation; `make/quality.mk` drops the `uv run --no-sync` prefix when `AI_SANDBOX` is set.
+trees and then on the real tree. `make test` runs the same way in an agent session off the
+workstation as on it: both reach pytest through `.venv` with `uv run --no-sync`.
 
 ## The two environment tiers
 
-No test in the default selection imports torch, so the sandbox and the workstation run the
-same tests. What torch decides is whether the hardware tier can run at all: its GPU tests
-take torch from a fixture in `tests/hardware/conftest.py`. A green sandbox run therefore
-proves the code and not the hardware, and `tests/conftest.py` prints the determining fact
-beside the pytest summary rather than in a header nobody reads:
+No test in the default selection imports torch, so the torch-free environment and the
+workstation run the same tests. What torch decides is whether the hardware tier can run at
+all: its GPU tests take torch from a fixture in `tests/hardware/conftest.py`. A green
+torch-free run therefore proves the code and not the hardware, and `tests/conftest.py`
+prints the determining fact beside the pytest summary rather than in a header nobody reads:
 
 ```
 [TIER] sandbox: torch absent, so the hardware tier cannot reach the GPU from this environment.
@@ -81,7 +81,7 @@ re-enables both hardware tiers. Opt in deliberately with `-m hw_smoke` or `-m hw
 combine a subsystem with a tier (`-m "hw_full and platform"`), which is what
 `make hardware-tests` does.
 
-**`tmp_path` may move.** In a contained sandbox `/tmp` is mounted `noexec`, so a test that
+**`tmp_path` may move.** On a host that mounts its temp directory `noexec`, a test that
 writes an executable stub there dies with `Permission denied` rather than exercising
 anything. `tests/conftest.py` probes once and relocates the temp base to the git-ignored
 `.pytest-tmp/` under the repository when it must.
@@ -92,10 +92,10 @@ install.
 
 ## Coverage
 
-`[tool.coverage.report] fail_under` is a ratchet, set one point below the measured sandbox
-total and raised as coverage grows, never lowered to admit a regression. The comment beside
-it in `pyproject.toml` records the measured total and why it dropped when the tree was
-trimmed to inference: the population changed, not the tests.
+`[tool.coverage.report] fail_under` is a ratchet, set one point below the measured
+torch-free total and raised as coverage grows, never lowered to admit a regression. The
+comment beside it in `pyproject.toml` records the measured total and why it dropped when the
+tree was trimmed to inference: the population changed, not the tests.
 
 ## Directory READMEs
 

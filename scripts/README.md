@@ -1,8 +1,8 @@
 # scripts
 
-Host-side operational tooling: workstation provisioning and updates, agent-tooling checks
-and the documentation gates. Almost entirely shell, apart from the documentation gates in
-`docs/`, the OpenCode agent generator in `agents/`, and one reporter in `utils/`.
+Host-side operational tooling: workstation provisioning and updates, the agent tool-call
+guard and the documentation gates. Almost entirely shell, apart from the documentation
+gates in `docs/` and one reporter in `utils/`.
 
 Nothing here is imported by other Python code in the tree; the dependency runs the other
 way. The Python scripts import `common.output.Printer` for their status lines, after
@@ -12,16 +12,16 @@ putting the repository root on `sys.path`, and every script is wired in from the
 
 ## Layout
 
-Each directory's README opens with what it holds and where it runs. The sandbox-runnable
-half is exactly the half with test coverage, which is not a coincidence: a script that
-cannot run in the sandbox cannot be exercised by the suite either, so those are verified
-by review and by the human running them.
+Each directory's README opens with what it holds and where it runs. The half that runs
+off the workstation is exactly the half with test coverage, which is not a coincidence: a
+script that needs the workstation cannot be exercised by the suite either, so those are
+verified by review and by the human running them.
 
 <!-- inventory:dirs:start -->
 
 | Directory | Holds |
 |-----------|-------|
-| [agents/](agents/README.md) | The guardrails and checks behind the agent tooling: the tool-call guard hook, the supply-chain preflight, the OpenCode agent generator, the role acceptance tests and the version and idle checks. |
+| [agents/](agents/README.md) | The tool-call guard for Claude Code sessions: `guard.sh`, which `.claude/settings.json` registers as the `PreToolUse` hook. |
 | [docs/](docs/README.md) | The documentation gates and generators: the scripts that fail `make quality` when a document and the tree disagree, and the ones that render committed artifacts (README inventory tables, tables of contents) from the tree so the gates have something exact to hold them to. |
 | [setup/](setup/README.md) | One-time workstation provisioning: the NVIDIA driver, CUDA, cuDNN, Docker with the container toolkit, the data SSD, security hardening, the sudo user and the terminal. |
 | [update/](update/README.md) | Updaters for the workstation stack: Ubuntu, the NVIDIA driver, CUDA, cuDNN, Docker, the security tools and the uv-managed Python environment. |
@@ -39,9 +39,8 @@ rendered from it.
 ## Entry points
 
 ```bash
-make update            # scripts/update/update_python.sh
-make agent-preflight   # scripts/agents/preflight-scan.sh
-make quality           # the gates under scripts/docs/
+make update    # scripts/update/update_python.sh
+make quality   # the gates under scripts/docs/
 ```
 
 ## Where the real docs live

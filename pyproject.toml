@@ -29,11 +29,11 @@ dev = [
     "shellcheck-py==0.11.0.1",
 ]
 
-# GPU-less sandbox test extent: what a torch-free sandbox (coding agent, remote
-# session) needs beyond the dev group to collect and run the suite. pyyaml is
-# imported by tests/inference to read the inference compose file, and core does
-# not carry it. docker/agents/Dockerfile.agents bakes this group into the agent
-# image. Install with:
+# GPU-less sandbox test extent: what a torch-free environment needs beyond the
+# dev group to collect and run the suite. pyyaml is imported by tests/inference to
+# read the inference compose file, and core does not carry it. An agent session
+# off the workstation and a `make worktree-<name>` worktree at TIER=sandbox both
+# sync exactly these two groups:
 #   uv sync --only-group dev --only-group sandbox
 sandbox = [
     "pyyaml==6.0.3",
@@ -46,7 +46,7 @@ package = false
 # *removes* everything else. Naming both groups makes that the environment
 # `make install` provisions, so the reflexive repair command never uninstalls a
 # group someone provisioned on purpose. The tier provisioner narrows explicitly
-# instead (make/agents.mk, --only-group).
+# instead (make/worktree.mk, --only-group).
 default-groups = ["dev", "sandbox"]
 
 # PyTorch CUDA 13.0 wheels; explicit = only packages pinned via [tool.uv.sources]
@@ -61,12 +61,12 @@ torchvision = { index = "pytorch-cu130" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Hardware tiers are deselected by default: sandbox behavior is unchanged and
+# Hardware tiers are deselected by default: a torch-free run is unchanged and
 # the workstation opts in with -m hw_smoke / -m hw_full (a command-line -m
 # replaces this one). Every tests/hardware/ test carries exactly one tier
 # marker and at least one resource marker.
 # Every hw_* marker below must appear in this expression: a tier marker absent
-# from it runs by default, so a sandbox with no hardware fails on collection
+# from it runs by default, so an environment with no hardware fails on collection
 # rather than deselecting. tests/hardware/test_markers.py enforces the pairing.
 # The subsystem marker (platform) needs no negation: every test carrying one
 # also carries a tier marker, which is what keeps it out of the default run. It
@@ -95,7 +95,7 @@ warn_unused_configs = true
 source = ["common", "scripts"]
 
 [tool.coverage.report]
-# Ratchet: one point below the measured sandbox total; raise as coverage grows,
+# Ratchet: one point below the measured torch-free total; raise as coverage grows,
 # never lower to admit a regression. Measured at 58.84% on the inference-only
 # tree with `pytest -n 8 --cov`. The figure fell from 84.70% when the trim
 # changed the population, not the tests: the old total was dominated by the
@@ -132,7 +132,7 @@ ignore = [
 # Declare the repository's own packages so isort's first-party/third-party
 # section split is deterministic. Without this ruff auto-detects first-party,
 # and the result depends on the environment: an import ruff cannot resolve in a
-# given venv (for example torch in the torch-free sandbox) is categorized
+# given venv (for example torch in the torch-free environment) is categorized
 # differently than in a full install, which reorders function-local import
 # blocks and fails `make quality` in one environment but passes in another.
 [tool.ruff.lint.isort]

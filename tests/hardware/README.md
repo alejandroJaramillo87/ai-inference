@@ -9,7 +9,8 @@ flags, host RAM, the data volume, and the Python environment's agreement with `u
 
 Every test carries exactly one tier marker, at least one resource marker and exactly one
 subsystem marker, and `test_markers.py` enforces all three, plus that every `hw_*` marker
-appears in `addopts` so a sandbox deselects rather than fails on collection.
+appears in `addopts` so an environment without the hardware deselects rather than fails on
+collection.
 
 | Marker | Means |
 |--------|-------|
@@ -21,7 +22,7 @@ appears in `addopts` so a sandbox deselects rather than fails on collection.
 **A test fails rather than skips when the hardware it exists to prove is absent.** The
 `cuda` fixture asserts `torch.cuda.is_available()`. The one opt-in is the huge-page pool
 check in `test_ram.py`, which runs only with `HW_HUGEPAGES=1` because the `llama-cpu`
-service also runs without the pool. Modules import without torch so sandbox collection
+service also runs without the pool. Modules import without torch so torch-free collection
 stays clean; the heavy imports live inside the tests.
 
 `conftest.py` provides the `torch` and `cuda` fixtures and `AI_DATA_ROOT`. Before handing

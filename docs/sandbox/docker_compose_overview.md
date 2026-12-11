@@ -258,7 +258,8 @@ llama-cpu:
 **Memory Management:**
 - **Hard limits**: Prevents memory exhaustion attacks
 - **OOM prevention**: Kernel OOM killer respects container limits
-- **Swap disabled**: Combined with memory locking for predictable performance
+- **Only llama-cpu is limited**: the GPU services and open-webui declare no memory limit;
+  the file sets no swap limit either, so swap is governed by the host
 - **Buffer allocation**: Sufficient headroom for model operations
 
 ### GPU Resource Reservation
@@ -298,10 +299,8 @@ networks:
 **Network Security:**
 - **Bridge driver**: Layer 2 isolation between containers
 - **Pinned subnet**: 172.20.0.0/16, declared explicitly
-- **Not internal**: containers can reach the network for image pulls and outbound requests
-- **Contrast with the agent sandbox**: `docker-compose.agents.yaml:148` declares
-  `internal: true` (on 172.31.0.0/16) for its egress-controlled network. The inference
-  network is deliberately the permissive one
+- **Not internal**: containers can reach the network for image pulls and outbound requests;
+  nothing in the file restricts egress
 
 ### Port Security
 
@@ -407,15 +406,18 @@ read_only: true
 ### User Namespacing
 
 **Non-Root Execution**
-Containers implement non-root users (configured in Dockerfiles):
-- **llama-cpu**: Runs as appuser
-- **llama-gpu**: Runs as appuser
-- **vllm-gpu**: Runs as appuser
+Each built image creates an `appuser` in its Dockerfile, and the compose file overrides it
+for the two GPU services:
+- **llama-cpu**: Runs as `appuser`, the Dockerfile's `USER`
+- **llama-gpu**: Runs as `${UID:-1000}:${GID:-1000}`, the compose `user:` key, which
+  replaces the image's `appuser`
+- **vllm-gpu**: Runs as `${UID:-1000}:${GID:-1000}`, the same override
 
 **Security Benefits:**
-- **Privilege separation**: Container compromise doesn't grant root
-- **UID mapping**: Container UIDs isolated from host UIDs
-- **File ownership**: Proper ownership for mounted volumes
+- **Privilege separation**: Container compromise does not grant root
+- **No UID remapping**: No user-namespace remapping is configured, so a container UID is the
+  same number on the host; the GPU services run as the host user precisely so that Nsight
+  output on the `/mnt/ai-data/benchmarks/nsys` bind mount is writable
 - **Audit compliance**: Non-root execution best practice
 
 ### Security Options
@@ -475,10 +477,12 @@ restart: unless-stopped
 ### Service Dependencies
 
 **Dependency Management**
-While explicit depends_on is commented out, services implement:
-- **Health-based startup**: Services wait for dependencies via health checks
-- **Network readiness**: Internal DNS ensures service discovery
-- **Retry logic**: Applications handle temporary unavailability
+No service declares `depends_on`: the one candidate, open-webui on llama-gpu with
+`condition: service_healthy`, is commented out. No service waits on another to start:
+- **No ordered startup**: open-webui starts without waiting for llama-gpu, and its requests
+  to `http://llama-gpu:8002/v1` fail until llama-gpu reports healthy
+- **Network readiness**: Docker's internal DNS resolves a service name as soon as its
+  container is on `ai-network`
 
 ## Environment Configuration
 

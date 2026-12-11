@@ -25,40 +25,32 @@ here. A fact stated in two places is a fact that will disagree with itself.
 
 ## Execution environment (agents)
 
-**A contained agent session (`make agent-sandbox`) has no access to the host.** Inside it
-there is no host Docker daemon, no GPU, no `nvidia-smi`, no `/mnt/ai-data`, and none of the
-running inference services. Only the git worktree at `/work` (read-write) and network egress
-to an allowlist (via the proxy) are available. A contained session is flagged authoritatively
-by the sandbox banner seeded into `~/.claude/CLAUDE.md`, so do not spend a turn rediscovering
-these limits.
+**An agent session runs off the workstation.** It runs in the cloud or on another machine,
+never on the workstation host, so it has no host Docker daemon, no GPU, no `nvidia-smi`, no
+`/mnt/ai-data`, and none of the running inference services. Do not spend a turn
+rediscovering these limits.
 
-Do not attempt these from a contained session — none can work:
+Do not attempt these from a session — none can work:
 
 - `docker` / `docker compose`, and the `make` targets that drive services or docker (`make up`,
-  `down`, `status`, `logs`, `shell-*`, `clean`, `prune`, `agent-sandbox-clean`).
-- `nvidia-smi`, any GPU work, and benchmarks.
+  `down`, `status`, `logs`, `shell-*`, `clean`, `prune`).
+- `nvidia-smi`, any GPU work, benchmarks, and the hardware tier (`make quality-full`,
+  `make hardware-tests`).
 - Healthcheck curls against the service ports, and any read under `/mnt/ai-data`.
 
-Instead:
+Repo-local work runs in the session directly, in the torch-free environment: editing files,
+grep, `gh`, `git`, `make quality`, and the unit tests (`make test`, the default pytest
+selection).
+
+Anything host-side is the human's to run:
 
 - When a task requires a host-side command, output the exact command for the human to run,
   then stop and wait for the human to report the output back.
 - Human-reported output is the authoritative evidence for acceptance checks, healthchecks,
   and benchmarks. Record the reported command and output verbatim when marking work done.
 - Never claim to have run a host-side command, and never fabricate its output.
-- Repo-local work remains directly executable in the sandbox: editing files, grep, `gh`, and
-  unit tests that need no GPU or running service.
-- **`/work` is the only writable *and* executable filesystem.** `/tmp` (including the session
-  scratchpad) and `/home/node` are tmpfs mounted `noexec`, and `/` is a read-only overlay. A
-  script or binary written to the scratchpad cannot execute there — the failure is
-  `Permission denied`. Scratch *sources* may live anywhere, but anything that must run goes
-  under a git-ignored path in `/work`, deleted when done; the test suite moves its own
-  `tmp_path` there for the same reason (`tests/conftest.py`).
-- **`git` is not among them.** The binary is installed, but `/work` is a *linked* worktree
-  whose `.git` file points at `<host-repo>/.git/worktrees/<name>` — a path outside the bind
-  mount. Every git command therefore fails repository discovery with `fatal: not a git
-  repository`, including read-only ones. Plan no step around `git status`, `git diff`,
-  `git stash`, or `git ls-files`; hand git and commit work to the human.
+
+The `verify-host` skill under `.claude/skills/` is this handshake as a procedure.
 
 ## Operating rules
 
@@ -81,12 +73,12 @@ These are standing instructions for anyone (human or agent) making changes in th
   touches the GPU, a running inference service, or a benchmark is serialized — exactly
   one such job at a time, regardless of how many sessions or worktrees are active. Never run two
   benchmarks or two GPU jobs at once; results and VRAM will collide.
-- **`make quality` is mandatory before every push, for humans and agents alike.** The same
-  command works in a sandbox and on the workstation, and reports the one step a sandbox cannot
-  run — but a green sandbox run is still the weaker result, because it proves the code and not
-  the hardware. It also runs no tests: `make quality-full` is the workstation superset that adds
-  the suite and the hardware smoke tier, and it is a GPU consumer, so the serialization rule
-  above applies to it. See [docs/testing/quality-gate.md](docs/testing/quality-gate.md).
+- **`make quality` is mandatory before every push, for humans and agents alike.** It is the
+  same command off the workstation and on it, but a green run off the workstation is the
+  weaker result, because it proves the code and not the hardware. It also runs no tests:
+  `make quality-full` is the workstation superset that adds the suite and the hardware smoke
+  tier, and it is a GPU consumer, so the serialization rule above applies to it. See
+  [docs/testing/quality-gate.md](docs/testing/quality-gate.md).
 - **Renaming a file means adding it to `scripts/docs/check_retired_names.py`.** The table
   there is what makes a rename self-policing; a rename that skips it leaves stragglers for a
   human to find months later.
@@ -126,8 +118,8 @@ human wrote it, because a human is publishing it under their name. An agent's co
 is a workflow detail, not authorship metadata.
 
 This restricts *authorship and provenance*, not vocabulary. Documenting the agent tooling
-itself remains correct — `make agent-run AGENT=claude`, `make agent-sandbox`, and
-`docs/agents/README.md` describe real targets and must keep their names.
+itself remains correct — the roles under `.claude/agents/`, `make worktree-<name>`, and
+`docs/agents/README.md` describe real things and must keep their names.
 
 ## Code navigation
 

@@ -51,6 +51,14 @@ BENCH_REPLACEMENT = (
     "version with git show b6402ab:<path>"
 )
 
+# The same for the agent tooling removed on 2026-12-11: nothing replaces the
+# contained sandbox, the host runners or the OpenCode side, and the last commit
+# that holds them is where each can be read again.
+AGENT_TOOLING_REPLACEMENT = (
+    "nothing; the agent sandbox, host runners and OpenCode tooling were removed, "
+    "recover with git show 8c228cb:<path>"
+)
+
 # Retired name -> (replacement, why it was retired). Both halves are shown in the
 # failure, so the reason should read as an explanation to whoever hits it.
 RETIRED: dict[str, tuple[str, str]] = {
@@ -180,8 +188,8 @@ RETIRED: dict[str, tuple[str, str]] = {
     "docker-compose.yaml": (
         "docker-compose.inference.yaml",
         "the inference compose file gained a domain suffix, matching the "
-        "agents compose file beside it; a bare `docker compose` with no -f no "
-        "longer finds it",
+        "agents compose file then beside it; a bare `docker compose` with no "
+        "-f no longer finds it",
     ),
     "gpu_benchmark_results": (
         "/mnt/ai-data/benchmarks/nsys",
@@ -310,7 +318,7 @@ RETIRED: dict[str, tuple[str, str]] = {
         ),
         (
             TRIM_REPLACEMENT,
-            "a deleted tier's compose file or env template; docker-compose.inference.yaml and docker-compose.agents.yaml are the compose files that remain",
+            "a deleted tier's compose file or env template; docker-compose.inference.yaml is the compose file that remains",
         ),
     ),
     # Make fragments of the deleted tiers, the site and the verification runner.
@@ -381,8 +389,6 @@ RETIRED: dict[str, tuple[str, str]] = {
             ".claude/skills/benchmarking/SKILL.md",
             ".claude/agents/bench-runner.md",
             ".claude/commands/bench.md",
-            ".opencode/agents/bench-runner.md",
-            ".opencode/commands/bench.md",
         ),
         (
             BENCH_REPLACEMENT,
@@ -392,6 +398,112 @@ RETIRED: dict[str, tuple[str, str]] = {
     "python -m bench": (
         BENCH_REPLACEMENT,
         "the benchmark command line the compose A/B comments cited; no bench package is in the tree, and an A/B arm is now a value set in the compose environment",
+    ),
+    # The agent sandbox, the host runners and the OpenCode tooling, removed on
+    # 2026-12-11. Agent sessions run off the workstation, so a contained Docker
+    # sandbox, its egress proxy and the make targets that drove them describe
+    # nothing; .claude/ is the only agent tooling left, and the "Execution
+    # environment (agents)" section of AGENTS.md states what a session can do.
+    #
+    # The two directory keys are bare: the trailing guard permits a following
+    # `/`, so `docker/agents` and `.opencode` fire on every path beneath them
+    # (which is why the two .opencode rows the benchmark removal added are gone:
+    # this one key covers them). `docker/agents` is keyed again with the leading
+    # `/` the documentation style prescribes for repo-root paths, since the
+    # leading guard refuses a preceding `/`. A deleted script is keyed bare, with
+    # its scripts/agents/ prefix, and as the ./ command, for the same reason. The
+    # make targets carry the `make ` prefix with one key per target, because the
+    # trailing guard refuses a following `-`: `make agent-sandbox` does not fire
+    # on `make agent-sandbox-build`. What stays legal by construction: the
+    # scripts/agents/ and tests/agents/ directories and guard.sh, the `sandbox`
+    # dependency group, TIER=sandbox, docs/sandbox/, and .claude/agents/.
+    **dict.fromkeys(
+        (
+            "docker-compose.agents.yaml",
+            "docker/agents",
+            "/docker/agents",
+            "Dockerfile.agents",
+            "Dockerfile.proxy",
+            "squid.conf",
+            "opencode.sandbox.json",
+            ".opencode",
+            "opencode.json",
+        ),
+        (
+            AGENT_TOOLING_REPLACEMENT,
+            "the agent sandbox image, its egress proxy and the OpenCode configuration; agent sessions run off the workstation and .claude/ is the only agent tooling",
+        ),
+    ),
+    **dict.fromkeys(
+        (
+            spelling
+            for name in (
+                "check-agent-versions.sh",
+                "gen_opencode_agents.py",
+                "preflight-scan.sh",
+                "role-acceptance.sh",
+                "runpod-idle-check.sh",
+            )
+            for spelling in (
+                name,
+                f"scripts/agents/{name}",
+                f"./scripts/agents/{name}",
+            )
+        ),
+        (
+            AGENT_TOOLING_REPLACEMENT,
+            "a script of the removed agent tooling: the CLI pin check, the OpenCode agent generator, the supply-chain preflight, the LLM role acceptance runner and the RunPod spend check; scripts/agents/ keeps guard.sh",
+        ),
+    ),
+    **dict.fromkeys(
+        (
+            "docs/sandbox/agent-sandbox.md",
+            "agent-sandbox.md",
+            "docs/sandbox/docker_agents_overview.md",
+            "docker_agents_overview.md",
+            "docs/agents/tooling-parity.md",
+            "tooling-parity.md",
+        ),
+        (
+            AGENT_TOOLING_REPLACEMENT,
+            'a page that documented the removed agent sandbox or the OpenCode parity; the execution model is the "Execution environment (agents)" section of AGENTS.md',
+        ),
+    ),
+    **dict.fromkeys(
+        (
+            "make agent-sandbox",
+            "make agent-sandbox-build",
+            "make agent-sandbox-clean",
+            "make agent-run",
+            "make agent-export",
+            "make agent-role-tests",
+            "make agent-skeptic-test",
+            "make agent-versions",
+            "make agent-sync",
+            "make command-sync",
+            "make agent-parity",
+            "make agent-preflight",
+            "make agent-usage",
+        ),
+        (
+            AGENT_TOOLING_REPLACEMENT,
+            "a make target of the removed agent tooling; `make help` lists what remains, and the worktree targets are the only agent-adjacent ones",
+        ),
+    ),
+    "AI_SANDBOX": (
+        AGENT_TOOLING_REPLACEMENT,
+        "the variable the sandbox image set so make/quality.mk could skip what a contained session could not run; `make quality` is now one command everywhere, and quality-full and hardware-tests refuse a torch-free environment by probing for torch",
+    ),
+    # The fragment kept only the worktree targets when the rest of the agent
+    # tooling went, so it is named for what it holds. Keyed bare as well, the
+    # way make/README.md's table spells a fragment.
+    "make/agents.mk": (
+        "make/worktree.mk",
+        "the fragment holds only the worktree targets since the agent tooling was removed on 2026-12-11",
+    ),
+    "agents.mk": (
+        "worktree.mk",
+        "the same rename; see make/agents.mk above",
     ),
 }
 
@@ -403,8 +515,8 @@ PRUNE_DIRS = {
     "target",
     "__pycache__",
     ".ruff_cache",
-    # pytest's tmp_path base when the default temp dir is noexec (the agent
-    # sandbox; see tests/conftest.py). Generated fixtures, not our text.
+    # pytest's tmp_path base when the default temp dir is noexec (see
+    # tests/conftest.py). Generated fixtures, not our text.
     ".pytest-tmp",
 }
 

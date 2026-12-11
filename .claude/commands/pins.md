@@ -5,8 +5,8 @@ allowed-tools: Bash(grep:*), Bash(echo:*)
 Version-pinning audit. The rules: every image tag and every cloned dependency must be pinned
 to an immutable ref — no `:latest`, no `:main`, no `git clone` without a pinned branch/tag/SHA.
 
-There are two compose files, not one: `docker-compose.inference.yaml` and
-`docker-compose.agents.yaml`. Both are in scope.
+Every compose file at the repository root is in scope: the greps below match
+`docker-compose*.yaml`, not one named file.
 
 Floating image tags (`:latest` / `:main`), excluding digest-pinned references:
 

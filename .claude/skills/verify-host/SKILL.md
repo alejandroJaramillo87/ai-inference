@@ -1,20 +1,21 @@
 ---
 name: verify-host
-description: The handshake for verifying anything that needs the workstation — how to state acceptance criteria before running, hand the human an exact command block, and record the reported output as evidence. Use whenever a claim depends on the GPU, Docker, the running services, /mnt/ai-data, or a full make quality.
+description: The handshake for verifying anything that needs the workstation — how to state acceptance criteria before running, hand the human an exact command block, and record the reported output as evidence. Use whenever a claim depends on the GPU, Docker, the running services, /mnt/ai-data, or make quality-full.
 ---
 # Host verification handshake
 
-The protocol for checking a claim that a contained session cannot check itself. The agent
+The protocol for checking a claim that an agent session cannot check itself. The agent
 prepares commands and interprets reported output; the human executes. The purpose is to make
 the boundary between what was observed and what was assumed impossible to blur.
 
-> Sandboxed execution: agents cannot reach the host, its Docker daemon, the GPU, `nvidia-smi`,
-> `/mnt/ai-data`, or the inference services on ports 8001-8003 and 3000. The Python gate
-> does run in the sandbox, so a claim about it is verifiable there. Every command in
-> this skill is executed by the human on the workstation. The agent prepares the exact command
-> line, waits for the human to report the output, and interprets it. Human-reported output is
-> the authoritative evidence. Never claim to have run a host-side command, and never fabricate
-> its output.
+> Execution environment: an agent session runs off the workstation, under the "Execution
+> environment (agents)" section of `/AGENTS.md`, so the host's Docker daemon, the GPU,
+> `nvidia-smi`, `/mnt/ai-data`, and the inference services are out of its reach. `make quality`
+> and the default pytest selection do run in the session, so a claim about them is verifiable
+> there. Every command in this skill is executed by the human on the workstation. The agent
+> prepares the exact command line, waits for the human to report the output, and interprets
+> it. Human-reported output is the authoritative evidence. Never claim to have run a
+> host-side command, and never fabricate its output.
 
 This runs in the main conversation, not in a subagent. A subagent has no channel to the human:
 it cannot emit a command, pause, and read the reply. Delegating host verification to one leaves
@@ -88,18 +89,18 @@ When a result contradicts the expectation, report the contradiction before expla
   hardware tier cannot run there and a green run says nothing about the GPU. Read that line
   and the skip count before treating green as a pass. Provision with
   `make worktree-<name> TIER=full` for GPU work.
-- **`make quality`:** a `[SKIP]` line marks a step that did not run (in a sandbox,
-  `uv lock --check` is always one), and the exit code is still 0. Read the output.
+- **`make quality`:** a `[SKIP]` line marks a check that did not run, and the exit code is
+  still 0. Read the output.
 - **Exit code alone is never sufficient** for either.
 
 ## Common host-side checks
 
 ```bash
-make quality                    # full gate; mandatory before every push
+make quality-full               # gate, suite and hardware smoke tier; a GPU consumer
 make status                     # service health
-make up / make down             # service lifecycle
+make up                         # start the stack
+make down                       # stop the stack
 nvidia-smi                      # GPU state
-docker compose -f docker-compose.agents.yaml -p ai-agents build agent-proxy
 ```
 
 ## Recording the result

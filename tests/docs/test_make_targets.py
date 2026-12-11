@@ -38,7 +38,10 @@ class TestExtractRefs:
             ("```\n$ make quality\n```", ["quality"]),
             ("Run `make help` first.", ["help"]),
             # Only the first word: the rest is arguments.
-            ("```\n$ make agent-run AGENT=claude PROMPT=x\n```", ["agent-run"]),
+            (
+                "```\n$ make hardware-tests HW=full SUITE=platform\n```",
+                ["hardware-tests"],
+            ),
             ("```\n$ make worktree-clean NAME=a\n```", ["worktree-clean"]),
         ],
     )
@@ -55,7 +58,10 @@ class TestExtractRefs:
                 "Most `make shell-*` targets open a container shell.",
                 "a family, not a name",
             ),
-            ("The `make agent-*` targets are host-side.", "a family, not a name"),
+            (
+                "The `make logs-*` targets read the service logs.",
+                "a family, not a name",
+            ),
             (
                 "Run `make -C docker/llama-cpu/hugepages test`.",
                 "a flag, deliberately not attributed",
@@ -100,7 +106,7 @@ class TestCollectTargets:
         [
             ("quality", "make/quality.mk"),
             ("help", "make/help.mk"),
-            ("worktree-%", "make/agents.mk, a pattern rule"),
+            ("worktree-%", "make/worktree.mk, a pattern rule"),
             (
                 "test-quiet",
                 "docker/llama-cpu/hugepages/Makefile, which carries no ## comments",

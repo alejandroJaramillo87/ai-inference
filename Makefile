@@ -7,8 +7,8 @@
 #
 # Recipes run from the repository root, not from make/. Includes do not change
 # the working directory, so every relative path in a recipe (./scripts/...,
-# docker-compose*.yaml, .claude/agents/*.md) resolves as it always has. Do not
-# "tidy" one into a path relative to make/.
+# docker-compose.inference.yaml, ../ai-experiments-<name>) resolves as it always
+# has. Do not "tidy" one into a path relative to make/.
 
 .DEFAULT_GOAL := help
 
@@ -20,24 +20,13 @@ RED := \033[31m
 RESET := \033[0m
 
 # The inference stack's compose file. Named here rather than in one domain file because
-# three of them consume it (services, ops, cleanup), matching AGENTS_COMPOSE, which names
-# the agent sandbox's compose file in make/agents.mk.
+# three of them consume it (services, ops, cleanup).
 #
 # Every invocation must pass `-f $(INFER_COMPOSE)`. Compose auto-discovers only its four
 # default filenames, none of which carry a domain suffix, so a bare `docker compose` no
 # longer finds this file at all -- and where the status was swallowed, that failure read
 # as "no services running" rather than as an error.
 INFER_COMPOSE ?= docker-compose.inference.yaml
-
-# Batch rung defaults for the escalation ladder (make/agents.mk). AGENT selects the CLI;
-# tiers map to reasoning effort on one frontier model. CLAUDE_PERM is version-dependent —
-# the guard.sh PreToolUse hook is the real safety floor in batch mode (it fires regardless
-# of permission flag). Defined here rather than beside their targets because they are
-# user-overridable knobs, and this is where someone looks for one.
-AGENT ?= claude
-EFFORT ?= low
-CLAUDE_PERM ?=
-AGENT_USAGE_STATE ?= .agent-state/usage.jsonl
 
 # Resolve the includes against this file rather than the working directory. `include
 # make/x.mk` would look in $(CWD), so `make -f /path/to/Makefile` run from anywhere else
@@ -54,7 +43,7 @@ include $(MK_DIR)make/services.mk
 include $(MK_DIR)make/ops.mk
 include $(MK_DIR)make/python.mk
 include $(MK_DIR)make/quality.mk
-include $(MK_DIR)make/agents.mk
+include $(MK_DIR)make/worktree.mk
 include $(MK_DIR)make/cleanup.mk
 include $(MK_DIR)make/quickstart.mk
 include $(MK_DIR)make/help.mk

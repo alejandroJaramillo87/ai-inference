@@ -21,7 +21,7 @@ the marker so no table of READMEs has to be kept in step:
     <!-- inventory:dirs:start -->     one row per child directory: a link to
                                       its README and that README's first
                                       sentence; a directory the root
-                                      .gitignore anchors (`/logs/`) is an
+                                      .gitignore anchors (`/out/`) is an
                                       output, not a row
     <!-- inventory:pages:start -->    one row per sibling *.md except the
                                       README: a link and its first sentence
@@ -364,13 +364,12 @@ def rows_modules(directory: Path, root: Path) -> list[Row]:
 
 
 def ignored_dirs(root: Path) -> set[Path]:
-    """Directories the root .gitignore anchors and ignores whole, as `/logs/` does.
+    """Directories the root .gitignore anchors and ignores whole, as `/out/` would.
 
-    Those are outputs a command writes into the checkout (exported agent
-    sessions, model weights staged for a sandbox), never a place a reader is
-    sent, so a hub table lists none of them. Only the anchored, glob-free,
-    trailing-slash form is read: git is absent from a contained sandbox, and a
-    pattern any more general than a path would need git to evaluate.
+    Those are outputs a command writes into the checkout, never a place a reader
+    is sent, so a hub table lists none of them. Only the anchored, glob-free,
+    trailing-slash form is read: this script reads the tree without git, and a
+    pattern any more general than a path would need git's matcher to evaluate.
     """
     gitignore = root / ".gitignore"
     if not gitignore.is_file():
