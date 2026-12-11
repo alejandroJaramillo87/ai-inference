@@ -49,7 +49,7 @@ The workstation employs a dual-SSD configuration to isolate system operations fr
 | Drive | Model | Capacity | Mount Point | Purpose |
 |-------|-------|----------|-------------|---------|
 | nvme0n1 | Samsung 990 EVO Plus 1TB | 931.5G | / | Operating system, applications |
-| nvme1n1p2 | Samsung 990 PRO 2TB | 1.8T | /mnt/ai-data | AI models, training and interp tiers, caches |
+| nvme1n1p2 | Samsung 990 PRO 2TB | 1.8T | /mnt/ai-data | AI models, benchmark output, caches |
 
 **Warning!** The device node is not stable across reboots or hardware changes. Every
 command below names `/dev/nvme1n1p2` for concreteness, but resolve the drive by its
@@ -90,7 +90,7 @@ AI data drive specifications:
 - Device: /dev/nvme1n1p2 (1.8T of the 2TB drive; p1 is a 1G unmounted vfat partition)
 - Mount point: /mnt/ai-data
 - Filesystem: ext4 with AI-optimized settings
-- Usage: Model weights, the training and interp tiers, observability logs, host caches
+- Usage: Model weights, benchmark output, host caches
 
 **Note**: The interface generation and sequential-read figures above are vendor claims
 carried over from earlier revisions of this document, not measurements taken on this
@@ -177,94 +177,51 @@ Options:
 
 ## Directory structure
 
-Five top-level directories. The compose files are the source of truth for what is
-mounted where; this section follows them. Entries marked "on demand" are created by
-the code that writes them and are absent on a fresh machine.
+Three top-level directories. The compose files are the source of truth for what is
+mounted where; this section follows them, and `scripts/setup/setup_data_ssd.sh` creates
+the tree.
 
 ```
 /mnt/ai-data/
 ├── models/           # All model weights; read-only in every service
 │   ├── hf/           # HuggingFace format, one directory per model
 │   ├── gguf/         # GGUF quantized models
-│   ├── trained/      # Exported GGUFs; the one writable window
 │   └── checkpoints/  # Imported third-party checkpoints
-├── training/         # Training tier; identity-mounted read-write
-│   ├── datasets/     # Prepared datasets
-│   ├── shards/       # Tokenized shards with manifests
-│   ├── tokenizers/   # Trained tokenizers
-│   ├── runs/         # Checkpoints and run outputs
-│   ├── verify/       # Calibration records from verification runs
-│   ├── eval/         # Evaluation artifacts (on demand)
-│   ├── staging/      # Large intermediates, e.g. export (on demand)
-│   └── .train.lock   # Single-GPU-consumer lock (on demand)
-├── interp/           # Interpretability tier; identity-mounted read-write
-│   ├── activations/  # Captured activations
-│   ├── saes/         # Sparse autoencoders
-│   ├── probes/       # Trained probes
-│   ├── monitor/      # Probe monitoring output
-│   ├── vectors/      # Steering vectors; read-only in harness-serve
-│   ├── organisms/    # Model organisms
-│   ├── hf-cache/     # Interp HF_HOME (persistent, unlike the training tier)
-│   └── logs/         # Per-request JSONL written by harness-serve
 ├── benchmarks/       # Benchmark output; no service reads it back
-│   ├── gpu/          # scripts/benchmark/benchmark_gpu.sh (BENCH_RESULTS_DIR)
-│   ├── perplexity/   # scripts/benchmark/test_perplexity.sh (BENCH_RESULTS_DIR)
 │   └── nsys/         # Nsight reports, written in-container when NSYS_PROFILE=true
-├── logs/             # Structured observability records (OBS_LOG_DIR)
-│   ├── training/     # One directory per CLI: event files plus runs.jsonl
-│   ├── interp/       # Interp CLI records
-│   ├── harness/      # Rust harness records, host-side runs (on demand)
-│   ├── inference/
-│   └── crash_dumps/
-└── cache/            # Host tooling, plus the prepare service's HuggingFace cache
-    ├── huggingface/  # Also bound rw into the prepare service as HF_HOME
+└── cache/            # Host tooling caches
+    ├── huggingface/
     ├── torch/
     ├── pip/
     └── uv/
 ```
 
+The directories the removed training and interpretability tiers wrote (`training/`,
+`interp/`, `logs/`) are not part of this tree, and nothing in the repository reads or
+writes them.
+
 ### What mounts what
 
 | Directory | Services | Mode |
 |-----------|----------|------|
-| `models/` | training, export, interp, harness, llama-cpu, llama-gpu, vllm-gpu | read-only |
-| `models/trained/` | training, export | read-write |
-| `training/` | training, export, interp | read-write |
-| `interp/` | interp | read-write |
-| `interp/vectors/` | harness-serve | read-only |
-| `interp/logs/` | harness-serve | read-write |
-| `logs/` | training, export, interp, prepare | read-write |
+| `models/` | llama-cpu, llama-gpu, vllm-gpu | read-only |
 | `benchmarks/nsys/` | llama-gpu, vllm-gpu | read-write |
-| `models/hf/` | prepare | read-write |
-| `cache/huggingface/` | prepare | read-write |
-| `cache/torch/`, `cache/pip/`, `cache/uv/` | none | n/a |
+| `cache/huggingface/`, `cache/torch/`, `cache/pip/`, `cache/uv/` | none | n/a |
 
-The `models/` tree is read-only everywhere, with `models/trained/` bound separately
-as a narrow writable window for exported GGUFs. The `harness` service (compose
-service key in `/docker-compose.rust-harness.yaml`; `rust-harness` is its
-container and image name) mounts
-`models/` but does not collect observability records inside the container; its
-`logs/harness/` entries come from host-side runs.
+The `models/` tree is read-only in every service, so a container cannot alter the weights
+it serves.
 
 ### Caches
 
 | Service | `HF_HOME` | Persists between runs |
 |---------|-----------|-----------------------|
-| prepare | `/mnt/ai-data/cache/huggingface` | Yes |
-| interp | `/mnt/ai-data/interp/hf-cache` | Yes |
-| training | `/app/cache` (tmpfs, 2GB) | No |
-| export | `/app/cache` (tmpfs, 8GB) | No |
 | vllm-gpu | `/app/cache` (tmpfs, 2GB) | No |
 
-Only `prepare` and `interp` keep a HuggingFace cache across runs. The `training`
-tmpfs is deliberately small and expected to stay empty: that service resolves no
-hub identifiers, so anything appearing there indicates a path still reaching the
-hub.
+No service keeps a HuggingFace cache across runs: the `vllm-gpu` cache is a tmpfs, emptied
+on every restart.
 
-`cache/huggingface/` is shared between host tooling and the `prepare` service, so a
-model already fetched by either is a cache hit for the other. The remaining
-subdirectories (`torch`, `pip`, `uv`) are host-side only. All of it is
-regeneratable — exclude `cache/` from backups.
+The subdirectories of `cache/` (`huggingface`, `torch`, `pip`, `uv`) are host-side only.
+All of it is regeneratable — exclude `cache/` from backups.
 
 Only AI caches belong here: redirecting all of `~/.cache` also pulls browser,
 desktop, and thumbnail caches onto this drive, which defeats the I/O isolation
@@ -474,17 +431,14 @@ sudo mount /mnt/ai-data
 ### Backup considerations
 
 Critical directories to backup:
-- /mnt/ai-data/models/trained (exported GGUFs; not reproducible without a rerun)
-- /mnt/ai-data/training/runs (checkpoints and run outputs)
-- /mnt/ai-data/training/verify (calibration records)
-- /mnt/ai-data/interp/saes, /interp/probes, /interp/vectors (trained artifacts)
-- /mnt/ai-data/logs (observability records; the audit trail for completed runs)
+- /mnt/ai-data/benchmarks (measurement output; a rerun measures again rather than
+  restoring the recorded numbers)
+- /mnt/ai-data/models/checkpoints (imported third-party checkpoints, which may have no
+  other source)
 
 Exclude from backups:
 - /mnt/ai-data/cache (regeneratable)
-- /mnt/ai-data/training/staging (large intermediates)
-- /mnt/ai-data/interp/activations (recapturable, and large)
-- /mnt/ai-data/models/hf (downloadable from HuggingFace at a pinned revision)
+- /mnt/ai-data/models/hf and /mnt/ai-data/models/gguf (downloadable from HuggingFace)
 
 ## Cross-references
 

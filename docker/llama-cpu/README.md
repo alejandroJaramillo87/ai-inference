@@ -13,11 +13,11 @@ source of truth; this directory is what that definition builds from.
 | File | Purpose |
 |------|---------|
 | `Dockerfile.cpu` | The llama-cpu inference image: llama.cpp compiled for Zen 5 with the huge-page interceptor from hugepages/ preloaded. |
-| `entrypoint.cpu.sh` | The llama-cpu service's entrypoint: starts llama-server with the zen5_optimizer interceptor preloaded, so mmap() of the model is backed by huge pages. |
+| `entrypoint.cpu.sh` | The llama-cpu service's entrypoint: starts llama-server with the cpu_optimizer interceptor preloaded, so mmap() of the model is backed by huge pages. |
 
 <!-- inventory:build:end -->
 
-[hugepages/](./hugepages/README.md) is the `zen5_optimizer` library the Dockerfile compiles in:
+[hugepages/](./hugepages/README.md) is the `cpu_optimizer` library the Dockerfile compiles in:
 an `mmap()` interceptor that backs large model mappings with huge pages. Its README covers
 the standalone build, the tests and the design, and
 [its explicit huge-page guide](./hugepages/docs/hugepages-explicit.md) the host-side setup.
@@ -31,10 +31,10 @@ directory implied a component the repository does not have.
 
 - `docker compose -f docker-compose.inference.yaml build llama-cpu` builds
   the image from this directory with the repository root as context.
-- `make up` starts the service; [../../docs/sandbox/docker_llama_cpu_overview.md](../../docs/sandbox/docker_llama_cpu_overview.md)
+- `make up llama-cpu` starts the service; [../../docs/sandbox/docker_llama_cpu_overview.md](../../docs/sandbox/docker_llama_cpu_overview.md)
   explains the build stages and the optimizations in detail.
 - `docker/llama-cpu/hugepages/Makefile` is the library's standalone build and test entry, run
-  on the host, not in the sandbox: its tests allocate huge pages.
+  on the workstation, not in an agent session: its tests allocate huge pages.
 
 ## Traps
 

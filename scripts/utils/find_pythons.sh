@@ -117,7 +117,7 @@ if [ -d "$PROJECT_DIR" ]; then
         # this cause. Checking the path is what separates the two.
         VENV_HOME=$(sed -n 's/^home[[:space:]]*=[[:space:]]*//p' \
             "$PROJECT_DIR/.venv/pyvenv.cfg" 2>/dev/null)
-        REBUILD="uv python install $EXPECTED_PIN && rm -rf .venv && uv sync --all-groups --all-extras"
+        REBUILD="uv python install $EXPECTED_PIN && rm -rf .venv && uv sync --all-groups"
         if [ -z "$VENV_HOME" ]; then
             print_warn "Base interpreter: no home entry in .venv/pyvenv.cfg"
         elif [ ! -d "$VENV_HOME" ]; then
@@ -136,7 +136,7 @@ if [ -d "$PROJECT_DIR" ]; then
         fi
     else
         print_warn "Project environment: .venv not found"
-        echo "  Create with: uv sync --all-groups --all-extras"
+        echo "  Create with: uv sync --all-groups"
     fi
 else
     print_warn "Project directory: not found"
@@ -153,7 +153,7 @@ if [ -d "$PROJECT_DIR/.venv" ]; then
         echo "$TORCH_CHECK" | sed 's/^/  /'
     else
         print_warn "PyTorch installation: not installed or not working"
-        echo "  Install with: uv sync --all-groups --all-extras"
+        echo "  Install with: uv sync --all-groups"
     fi
 else
     print_skip "PyTorch installation: project environment not available"

@@ -85,7 +85,7 @@ if [ -d ".venv" ]; then
     else
         print_error "Base interpreter: $VENV_HOME does not exist"
         echo "  Solution: reinstall the interpreter and rebuild the environment"
-        echo "  Command: uv python install \$(cat .python-version) && rm -rf .venv && uv sync --all-groups --all-extras"
+        echo "  Command: uv python install \$(cat .python-version) && rm -rf .venv && uv sync --all-groups"
     fi
 else
     print_warn "No .venv found; will be created by uv sync"
@@ -130,15 +130,16 @@ echo "Updating environment:"
 print_run "Refreshing lock (transitive dependencies within pinned versions)"
 uv lock --upgrade || { print_error "uv lock failed"; exit 1; }
 
-print_run "Syncing environment (all groups and extras)"
-uv sync --all-groups --all-extras || { print_error "uv sync failed"; exit 1; }
+print_run "Syncing environment (all groups)"
+uv sync --all-groups || { print_error "uv sync failed"; exit 1; }
 
 echo
 echo "Verification:"
 
 uv run --no-sync python - <<'EOF'
 import sys
-packages = ["torch", "transformers", "accelerate", "datasets"]
+# The core dependencies in pyproject.toml, by import name.
+packages = ["torch", "torchvision"]
 failed = []
 for pkg in packages:
     try:
@@ -154,7 +155,7 @@ EOF
 echo
 check_torch || { print_error "PyTorch verification failed"; exit 1; }
 
-# The torch trio is pinned to the cu130 index in pyproject.toml [tool.uv.sources];
+# torch and torchvision are pinned to the cu130 index in pyproject.toml [tool.uv.sources];
 # a cu12x build here means the pins or sources were edited incorrectly
 TORCH_BUILD=$(uv run --no-sync python -c "import torch; print(torch.__version__)" 2>/dev/null || echo "")
 case "$TORCH_BUILD" in
@@ -166,4 +167,4 @@ esac
 
 echo
 print_ok "Update complete"
-echo "Rollback: git checkout uv.lock && uv sync --all-groups --all-extras"
+echo "Rollback: git checkout uv.lock && uv sync --all-groups"

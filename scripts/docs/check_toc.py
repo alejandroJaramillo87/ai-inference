@@ -18,8 +18,8 @@ is the one command the failure prints.
 Frozen records are outside both rules, by the same paths the other gates exempt:
 they are never edited, so they are never given a table and never asked for one.
 A README is a router of a few paragraphs and two generated tables and never
-needs one, and the definitions under .claude/ and the site's pages are read by
-tools that index them for themselves. A marker pair in any of those is still
+needs one, and the definitions under .claude/ are read by tools that index
+them for themselves. A marker pair in any of those is still
 held fresh. Nothing here needs torch, a GPU, or a collected test session; the
 inputs are the documents' own lines.
 """

@@ -15,11 +15,10 @@ Prompt for and capture:
    only if there is specific evidence the current direction is still the highest-value use
    of time.
 
-Cite the session that produced the work so the entry is traceable: the export from
-`make agent-export AGENT=<tool> ID=<session-id>` (written under `logs/sessions/`), or for an
-interactive Claude Code session its transcript under `~/.claude/projects/`. Include the id.
-`make agent-export` is host-side: if the export does not exist yet, ask the human to run it
-and report the session id rather than running it from the sandbox.
+Cite the session that produced the work so the entry is traceable: its session id, and where
+its transcript lives — the session URL for a cloud session, `~/.claude/projects/` on the
+machine that ran a local one. If the session is not this one and its id is not in front of
+you, ask the human for it rather than leaving the citation out.
 
 Append the entry to `docs/research-log.md` (create the file with an `# Research log` header
 if it does not exist) as a new dated section, newest at the top. Do not rewrite prior

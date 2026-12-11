@@ -6,8 +6,8 @@ sibling gates cannot see: an entry that looks verified and is not.
 
 The first is the load-bearing one. A gate-backed entry does not carry a pasted
 command and its output; it names the test function that asserts its signal, and
-its whole honesty rests on that name. The observability runbook's roster states
-the rule outright -- "an element whose evidence is 'the gate was green'
+its whole honesty rests on that name. The former observability runbook's roster
+stated the rule outright -- "an element whose evidence is 'the gate was green'
 without a named check is not verified". A named check is a reference into the
 tree, and references rot: renaming a test is a one-line edit in one file, and the
 runbook citing it is exactly the thing nobody thinks to update. The entry then
@@ -22,6 +22,12 @@ signal -- that needs a reader. It can insist there is some.
 
 Neither check says an entry is correct. They say it is not obviously hollow,
 which is a lower bar than it sounds and was still not being met.
+
+A directory of runbooks whose entries are all still PENDING, or that name no
+check yet, has nothing for either half to judge, and that is reported as a
+skip rather than a failure: the live hardware runbook starts that way. The
+empty-set guard is the runbook walk itself. A docs/verification/ that yields
+no runbook at all means the walk is looking in the wrong place, and that fails.
 """
 
 from __future__ import annotations
@@ -42,10 +48,9 @@ from common.output import Printer  # noqa: E402
 # gives: their paths and line numbers are accurate to the day they were written.
 EXEMPT_DIRS = {"archive", "investigations"}
 
-# A citation of a check inside a source file: a path, `::`, and a symbol. Both
-# spellings in the tree are covered -- `tests/common/test_obs_core.py::test_x` and
-# `rust-harness/runtime/src/model/cpu.rs::par_rows_is_bit_identical_at_every_width`.
-QUALIFIED = re.compile(r"`([\w./-]+\.(?:rs|py))::(\w+)`")
+# A citation of a check inside a source file: a path, `::`, and a symbol, as in
+# `tests/hardware/test_ram.py::test_huge_pages_available`.
+QUALIFIED = re.compile(r"`([\w./-]+\.py)::(\w+)`")
 
 # A continuation naming a second check in the file just cited: the roster writes
 # `path::first`, and then `::second` rather than repeating the path.
@@ -53,10 +58,10 @@ CONTINUATION = re.compile(r"`::(\w+)`")
 
 # The last column of a gate-backed entry's signal table is a bare function name,
 # because the file is named once in the `Asserted by` line above the table.
-ASSERTED_BY = re.compile(r"Asserted by `([\w./-]+\.(?:rs|py))`")
+ASSERTED_BY = re.compile(r"Asserted by `([\w./-]+\.py)`")
 BARE_NAME = re.compile(r"^`(\w+)`$")
 
-# A bare name inside an `Asserted by` paragraph, where interp.md lists several
+# A bare name inside an `Asserted by` paragraph, where a runbook lists several
 # functions from one file without repeating the path. Deliberately narrow: a
 # lowercase identifier carrying an underscore. Widening it to any backticked word
 # would swallow `CASES` and every prose mention of a struct or a config key that
@@ -80,25 +85,21 @@ OBSERVED_MARKER = re.compile(r"^\s*(?:\*\*)?Observed\b")
 FENCE = re.compile(r"^\s*(?:```|~~~)")
 
 # An entry heading leads with its identifier, in one of two shapes. The legacy
-# shape carries a digit: RH.24, OBS-V10, P0.1, HS.3, 0.1. The slug shape (the
-# standard since 2026-09-19, docs/verification/protocol.md "Entry identifiers") is
-# a prefix, a dot and a lowercase hyphenated slug: FT.calibrate-qlora,
-# I.harvest-crash-recovery. A section heading is neither -- "Coverage roster"
-# and "Preconditions" also end in a `Status:` line in one case, and must not be
-# read as entries.
+# shape carries a digit: HS.3, P0.1, 0.1. The slug shape (the standard since
+# 2026-09-19, docs/verification/protocol.md "Entry identifiers") is a prefix, a
+# dot and a lowercase hyphenated slug: HS.huge-pages. A section heading is
+# neither -- "Coverage roster" and "Preconditions" can end in a `Status:` line,
+# and must not be read as entries.
 LEGACY_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-]*\d[A-Za-z0-9.\-]*$")
 SLUG_ID = re.compile(r"^[A-Za-z][A-Za-z0-9-]*\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 ENTRY_ID = re.compile(f"(?:{LEGACY_ID.pattern})|(?:{SLUG_ID.pattern})")
 
-# Where a symbol may be defined. Rust test functions and Python test functions
-# are the whole population today; the pattern is per-language because `fn` and
-# `def` are the only two spellings that matter.
-# Where a symbol may be defined. `class` is in the Python list because the bug
-# ledger cites test classes -- `test_saelens_contract.py::TestOutputPathContract`
-# is a real and resolvable reference, and a gate that called it missing would be
-# reporting its own blind spot as a documentation defect.
+# Where a symbol may be defined. Python test functions are the whole population;
+# the table is keyed by suffix so a second language is one row. `class` is in
+# the list because the bug ledger cites test classes, and a gate that called a
+# cited class missing would be reporting its own blind spot as a documentation
+# defect.
 DEFINITION = {
-    ".rs": (r"fn {name}\b",),
     ".py": (r"def {name}\b", r"class {name}\b"),
 }
 
@@ -181,8 +182,8 @@ def find_entries(text: str) -> list[tuple[int, str, str, list[str]]]:
     """Every entry as (line number, identifier, status kind, body).
 
     The body stops at the NEXT HEADING OF ANY DEPTH, not at the next one of equal
-    or shallower depth. A parent entry heads several children -- rust-harness.md
-    RH.2 heads RH.2a through RH.2c, each with its own status -- and reading to
+    or shallower depth. A parent entry heads several children -- a parent HS.2
+    heading HS.2a through HS.2c, each with its own status -- and reading to
     the end of the section would attribute the first child's status to the
     parent, which carries none. That misreading makes a parent look like a
     verified entry with no evidence, and the parent is not an entry at all.
@@ -284,27 +285,18 @@ def main() -> int:
             if not has_evidence(body):
                 hollow.append((rel_doc, lineno, entry_id))
 
-    # Both guards are the same one the sibling gates carry: a pattern that stops
-    # matching leaves a gate reporting success over an empty set, which is worse
-    # than no gate because it reads as evidence.
-    if not cited:
-        out.error("runbook-entries: found no named checks to resolve")
-        out.line("  The gate would pass without checking anything.")
-        out.line("  Expected `path::symbol` citations, or a signal table under an")
-        out.line("  `Asserted by` line.")
-        return 1
-    if not verified:
-        out.error("runbook-entries: found no VERIFIED entries to check")
-        out.line("  The gate would pass without checking anything.")
-        return 1
-
     out.info(
         f"runbook-entries: {len(runbooks)} runbooks, {cited} named checks, "
         f"{verified} verified entries"
     )
 
+    # Runbooks were found, so the walk is sound; a half with nothing to judge is
+    # stated as skipped rather than reported as a pass over an empty set, which
+    # would read as evidence.
     failed = False
-    if unresolved:
+    if not cited:
+        out.skip("runbook-entries: no runbook names a check yet; nothing to resolve")
+    elif unresolved:
         failed = True
         noun = "check does" if len(unresolved) == 1 else "checks do"
         out.error(f"runbook-entries: {len(unresolved)} named {noun} not resolve")
@@ -316,7 +308,9 @@ def main() -> int:
     else:
         out.ok("runbook-entries: every named check resolves to a definition")
 
-    if hollow:
+    if not verified:
+        out.skip("runbook-entries: no entry is VERIFIED yet; no evidence to check")
+    elif hollow:
         failed = True
         noun = "entry is" if len(hollow) == 1 else "entries are"
         out.error(f"runbook-entries: {len(hollow)} verified {noun} evidence-free")

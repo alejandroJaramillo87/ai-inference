@@ -1,4 +1,4 @@
-# zen5_optimizer
+# cpu_optimizer
 
 Memory optimization library for llama.cpp on AMD Zen 5 / AVX-512 processors. Provides transparent huge page allocation via LD_PRELOAD.
 
@@ -11,13 +11,13 @@ This library intercepts `mmap()` calls and uses huge pages (2MB) for large memor
 The library is built and used by the `llama-cpu` Docker container:
 
 ```
-docker/llama-cpu/Dockerfile.cpu  # Builds zen5_optimizer from docker/llama-cpu/hugepages/
+docker/llama-cpu/Dockerfile.cpu  # Builds cpu_optimizer from docker/llama-cpu/hugepages/
 docker/llama-cpu/entrypoint.cpu.sh  # Loads via LD_PRELOAD
 ```
 
 **Build process:**
 1. `docker compose -f docker-compose.inference.yaml build llama-cpu` compiles the library
-2. Container entrypoint sets `LD_PRELOAD=/app/libzen5_optimizer.so`
+2. Container entrypoint sets `LD_PRELOAD=/app/libcpu_optimizer.so`
 3. Library intercepts `mmap()` calls for allocations >= 1GB
 
 See `docker/llama-cpu/Dockerfile.cpu` for build configuration.
@@ -29,10 +29,10 @@ See `docker/llama-cpu/Dockerfile.cpu` for build configuration.
 make
 
 # Load optimizer before running llama.cpp
-LD_PRELOAD=./build/libzen5_optimizer.so ./llama-server [args]
+LD_PRELOAD=./build/libcpu_optimizer.so ./llama-server [args]
 
 # Or export for session
-export LD_PRELOAD=/path/to/libzen5_optimizer.so
+export LD_PRELOAD=/path/to/libcpu_optimizer.so
 ./llama-server [args]
 ```
 
@@ -58,7 +58,7 @@ make install       # Install to /usr/local/lib
 
 ```
 src/
-├── zen5_optimizer.cpp      # Main LD_PRELOAD entry point
+├── cpu_optimizer.cpp      # Main LD_PRELOAD entry point
 ├── cpu_validator.cpp       # AVX-512 detection (AMD/Intel)
 ├── config.h                # Configuration parameters
 └── memory/

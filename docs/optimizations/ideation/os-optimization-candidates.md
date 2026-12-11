@@ -7,8 +7,9 @@ edited only as they do.**
 A recorded menu of host-level OS and GPU optimization candidates for the
 AMD Ryzen 9950X + RTX 5090 workstation. Nothing in
 this document is implemented. Every item requires host-side verification run
-by the human, with before/after numbers recorded per the repository
-benchmarking protocol; candidates graduate into
+by the human, with before/after numbers recorded. The measurement tooling
+those numbers need is to be rewritten; the old scripts are readable at commit
+`b6402ab`. Candidates graduate into
 [os-optimizations.md](../os/os-optimizations.md) with its status vocabulary
 (IMPLEMENTED, TESTED - NOT BENEFICIAL) once measured. The implemented set
 and the validated negative results (jemalloc, GPU clock locking) live in
@@ -79,9 +80,7 @@ CCDs communicate through the Infinity Fabric. If Tier 0 shows cpuset
 "0-15" spans both CCDs, pinning the inference threads to one CCD's
 physical cores is a candidate latency and consistency win — and may
 retroactively explain the validated finding that 12 dedicated cores
-outperform 16 for a single model instance. Also applies to the rust
-harness's planned threaded matvec
-(`docs/optimizations/ideation/rust-harness-optimization-candidates.md`).
+outperform 16 for a single model instance.
 
 **Full core isolation.** The cpuset keeps containers off the housekeeping
 cores but does not keep kernel threads, timers, or system daemons off the
@@ -116,14 +115,16 @@ forward-aligned change.
 
 **CPU mitigations.** `mitigations=off` recovers a few percent of syscall
 and context-switch overhead on a single-user workstation. Recorded here as
-considered and declined by default: agent sandboxes execute untrusted
-tool output on this host, so weakening speculative-execution mitigations
-trades real security posture for a small win. Revisit only if profiling
-shows unusual syscall overhead.
+considered and declined by default while agent sandboxes executed untrusted
+tool output on this host, which made weakening speculative-execution
+mitigations a trade of real security posture for a small win. That reason
+lapsed on 2026-12-11, when agent sessions moved off the workstation; the
+decision is open again and is the owner's to retake. Revisit only if
+profiling shows unusual syscall overhead.
 
 **PCIe ASPM.** `pcie_aspm=off` (or the performance profile) removes link
 power-state exit latency on the GPU path. Targets latency consistency
-rather than throughput; cheap to test with the standard benchmark.
+rather than throughput.
 
 **Jitter trio.** `nmi_watchdog=0`, disabling the audit subsystem, and
 disabling timer migration each shave sub-percent noise; collectively they
@@ -161,7 +162,7 @@ multiple service definitions.
 1. Resolve the three Tier 0 checks first; they are single commands, they
    gate Tier A, and one of them ends in a documentation fix either way.
 2. Implement candidates one at a time, each with before/after benchmark
-   numbers from the standard suite, recorded verbatim.
+   numbers recorded verbatim.
 3. Promote each measured candidate into
    [os-optimizations.md](../os/os-optimizations.md) under its status vocabulary,
    including negative results.

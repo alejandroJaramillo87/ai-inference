@@ -390,7 +390,7 @@ Production parameters from `docker/llama-cpu/entrypoint.cpu.sh`:
 ```
 
 Key optimizations:
-- Huge pages via LD_PRELOAD wrapper (zen5_optimizer)
+- Huge pages via LD_PRELOAD wrapper (cpu_optimizer)
 - Memory locked to prevent swapping
 - Flash attention for memory efficiency
 - KV cache reuse for repeated prompts

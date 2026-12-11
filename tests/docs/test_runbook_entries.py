@@ -15,8 +15,10 @@ has a test below.
 - The bug ledger cites test classes, not only functions, so `def` alone reports
   the gate's own blind spot as a documentation defect.
 
-The fifth test is the empty-set guard, because a checker that silently checks
-nothing is the failure these gates exist to prevent.
+The empty-set guard has two tests of its own. A tree with no runbook at all
+fails, because a checker that silently checks nothing is the failure these
+gates exist to prevent. A tree whose runbooks are all still PENDING passes and
+says so with a skip line, because that is how a new runbook starts.
 
 Fixtures are written to tmp_path rather than asserted against the real runbooks,
 which change every time an entry closes. See test_doc_tallies.py for the same
@@ -71,21 +73,21 @@ class TestFindEntries:
     """What counts as an entry, and which status belongs to it."""
 
     def test_a_parent_entry_does_not_inherit_its_first_childs_status(self, mod):
-        """The trap that made three real entries look evidence-free.
+        """The trap that once made three real entries look evidence-free.
 
-        rust-harness.md RH.2 heads RH.2a onward and carries no status of its
-        own. Reading its body to the end of the section finds the first child's
+        A parent HS.2 heads HS.2a onward and carries no status of its own.
+        Reading its body to the end of the section finds the first child's
         `Status: VERIFIED`, and the parent -- which has no Observed block
         because it is not an entry -- is then reported as verified with no
         evidence.
         """
         text = (
-            "## RH.2 Parent\n\nProse, no status.\n\n"
-            "### RH.2a Child\n\nObserved:\n\n```\nreal output\n```\n\n"
+            "## HS.2 Parent\n\nProse, no status.\n\n"
+            "### HS.2a Child\n\nObserved:\n\n```\nreal output\n```\n\n"
             "Status: VERIFIED 2026-08-14\n"
         )
         entries = mod.find_entries(text)
-        assert [(e[1], e[2]) for e in entries] == [("RH.2a", "VERIFIED")]
+        assert [(e[1], e[2]) for e in entries] == [("HS.2a", "VERIFIED")]
 
     def test_a_section_without_a_digit_is_not_an_entry(self, mod):
         """`## Coverage roster` ends in a status line and is not an entry.
@@ -108,15 +110,15 @@ class TestHasEvidence:
     def test_a_parenthetical_running_past_its_own_line_still_opens_a_block(self, mod):
         """`Observed (2026-08-12, /mnt/ai-data/..., 2624 lines; the` has no colon.
 
-        Three real entries open their Observed block this way. Anchoring the
+        Three entries once opened their Observed block this way. Anchoring the
         marker on a colon misses all three.
         """
         body = [
-            "Observed (2026-08-12, `/mnt/ai-data/models/hf/gemma-4-E4B`, 2624 lines;",
-            "the banner only):",
+            "Observed (2026-08-12, `/proc/meminfo`, 2624 lines;",
+            "the summary only):",
             "",
             "```",
-            "architecture: gemma4",
+            "HugePages_Total: 1024",
             "```",
             "",
             "Status: VERIFIED 2026-08-12",
@@ -126,12 +128,13 @@ class TestHasEvidence:
     def test_a_named_check_is_evidence_without_an_observed_block(self, mod):
         """The gate-backed shape, which has no output to paste.
 
-        I.run-browser through I.traced-dispatch carry no Observed block by design: the check named is
-        the verification, and running the gate is how it is observed. The other
-        half of this gate is what keeps that honest, by resolving the name.
+        A gate-backed entry carries no Observed block by design: the check
+        named is the verification, and running the gate is how it is observed.
+        The other half of this gate is what keeps that honest, by resolving the
+        name.
         """
         body = [
-            "Asserted by `tests/interp/test_interp_cli.py::test_runs_parses_flags`.",
+            "Asserted by `tests/hardware/test_ram.py::test_huge_pages_available`.",
             "",
             "Status: VERIFIED 2026-08-15",
         ]
@@ -143,24 +146,24 @@ class TestCitations:
 
     def test_a_continuation_inherits_the_path_last_named(self, mod):
         text = (
-            "| `OBS_TRACE` | `tests/common/test_obs_audit.py::test_trace_records`, "
-            "`::test_trace_off` |\n"
+            "| huge pages | `tests/hardware/test_ram.py::test_huge_pages_available`, "
+            "`::test_small_pinned_buffer_allocates` |\n"
         )
         assert mod.find_citations(text) == [
-            (1, "tests/common/test_obs_audit.py", "test_trace_records"),
-            (1, "tests/common/test_obs_audit.py", "test_trace_off"),
+            (1, "tests/hardware/test_ram.py", "test_huge_pages_available"),
+            (1, "tests/hardware/test_ram.py", "test_small_pinned_buffer_allocates"),
         ]
 
     def test_a_signal_table_resolves_bare_names_against_asserted_by(self, mod):
         text = (
-            "Asserted by `rust-harness/runtime/tests/ladder_flags.rs`:\n"
+            "Asserted by `tests/hardware/test_ram.py`:\n"
             "\n"
             "| Expected signal | Test function |\n"
             "|---|---|\n"
-            "| Every thread width prints the same table | `every_thread_width` |\n"
+            "| The pool holds 1024 pages | `test_huge_pages_available` |\n"
         )
         assert mod.find_citations(text) == [
-            (5, "rust-harness/runtime/tests/ladder_flags.rs", "every_thread_width")
+            (5, "tests/hardware/test_ram.py", "test_huge_pages_available")
         ]
 
     def test_a_python_test_class_is_a_definition(self, mod, tmp_path):
@@ -211,17 +214,49 @@ class TestGate:
         result = run_gate(tmp_path)
         assert result.returncode == 0, result.stderr
 
-    def test_a_tree_with_no_citations_fails_the_empty_set_guard(self, tmp_path):
-        """A pattern that stops matching must not read as success."""
+    def test_a_tree_with_no_runbooks_fails_the_empty_set_guard(self, tmp_path):
+        """A walk that finds no runbook is looking in the wrong place.
+
+        Only frozen records sit under docs/verification/ here, and the walk
+        skips those, so nothing is left to check and the gate must not pass.
+        """
+        archive = tmp_path / "docs" / "verification" / "archive"
+        archive.mkdir(parents=True)
+        (archive / "old.md").write_text(
+            "# Old\n\n## T.1 Thing\n\nStatus: VERIFIED 2026-08-15\n",
+            encoding="utf-8",
+        )
+        result = run_gate(tmp_path)
+        assert result.returncode == 1
+        assert "enumerated zero runbooks" in result.stderr
+
+    def test_runbooks_with_nothing_verified_pass_and_say_so(self, tmp_path):
+        """A runbook whose entries are all PENDING is how a new runbook starts.
+
+        Both halves have nothing to judge. Each states that it skipped, so the
+        pass is not mistaken for evidence over an empty set.
+        """
         scratch_tree(
             tmp_path,
-            "# Runbook\n\n## T.1 Thing\n\nObserved:\n\n```\nout\n```\n\n"
+            "# Runbook\n\n## T.1 Thing\n\nObserved:\n\n```\n```\n\nStatus: PENDING\n",
+            {},
+        )
+        result = run_gate(tmp_path)
+        assert result.returncode == 0, result.stderr
+        assert "[SKIP] runbook-entries: no entry is VERIFIED yet" in result.stderr
+        assert "[SKIP] runbook-entries: no runbook names a check yet" in result.stderr
+
+    def test_a_tree_with_no_citations_still_checks_verified_evidence(self, tmp_path):
+        """Skipping the citation half must not skip the evidence half."""
+        scratch_tree(
+            tmp_path,
+            "# Runbook\n\n## T.1 Thing\n\nObserved:\n\n```\n```\n\n"
             "Status: VERIFIED 2026-08-15\n",
             {},
         )
         result = run_gate(tmp_path)
         assert result.returncode == 1
-        assert "found no named checks to resolve" in result.stderr
+        assert "T.1 is VERIFIED with no Observed" in result.stderr
 
 
 def test_the_repository_runbooks_are_well_formed():

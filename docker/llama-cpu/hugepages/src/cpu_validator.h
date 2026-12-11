@@ -8,7 +8,7 @@
 
 #pragma once
 
-namespace zen5_turbo {
+namespace cpu_optimizer {
 
 // Check if current CPU supports AVX-512 (Foundation instruction set)
 bool has_avx512_support();
@@ -19,8 +19,4 @@ bool has_avx512_vnni();
 // Validate CPU has AVX-512 and exit if not supported
 void validate_cpu_or_exit();
 
-// Legacy alias for backward compatibility
-inline bool is_zen5_cpu() { return has_avx512_support(); }
-inline void validate_zen5_or_exit() { validate_cpu_or_exit(); }
-
-} // namespace zen5_turbo
+} // namespace cpu_optimizer

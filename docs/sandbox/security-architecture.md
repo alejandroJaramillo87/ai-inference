@@ -7,12 +7,9 @@ deployment.
 
 This documentation covers the specific Docker implementation deployed in this project. The
 three inference images are built from `docker/llama-cpu/Dockerfile.cpu`,
-`docker/llama-gpu/Dockerfile.llama-gpu`, and `docker/vllm-gpu/Dockerfile.vllm-gpu`; the
-repository holds eight Dockerfiles in total, the rest covering the agents, interp,
-the interp log proxy, the Rust harness, and training. `docker-compose.inference.yaml`
-orchestrates concurrent model hosting across CPU and GPU resources.
-
-For sandboxing the coding agents (OpenCode and Claude Code) rather than the inference services, see [agent-sandbox.md](agent-sandbox.md) — same containment philosophy, different workload profile (writable worktree, egress allowlist, no GPU, one scoped secret).
+`docker/llama-gpu/Dockerfile.llama-gpu`, and `docker/vllm-gpu/Dockerfile.vllm-gpu`, and
+`docker-compose.inference.yaml` orchestrates concurrent model hosting across CPU and GPU
+resources.
 
 **Note**: This guide focuses on defensive security measures for AI model deployment. All recommendations prioritize system security and stability over performance optimization.
 
@@ -33,7 +30,7 @@ For sandboxing the coding agents (OpenCode and Claude Code) rather than the infe
    3. [Network Segmentation](#network-segmentation)
    4. [Resource Constraints](#resource-constraints)
 5. [HTTP Server Architecture](#http-server-architecture)
-   1. [API Gateway Pattern](#api-gateway-pattern)
+   1. [Endpoints](#endpoints)
    2. [Authentication and Authorization](#authentication-and-authorization)
    3. [Request Validation](#request-validation)
    4. [Health Monitoring and DoS Protection](#health-monitoring-and-dos-protection)
@@ -56,11 +53,10 @@ For sandboxing the coding agents (OpenCode and Claude Code) rather than the infe
 AI model sandboxing provides security isolation for local AI workloads, protecting both the host system and sensitive data from potential threats in AI model execution. This architecture uses Docker containers as the primary sandboxing mechanism.
 
 The implementation consists of:
-- **CPU inference container** (`llama-cpu`) utilizing AMD Zen 5 optimization with zen5_optimizer hugepage support (16 cores, 96GB RAM)
+- **CPU inference container** (`llama-cpu`) utilizing AMD Zen 5 optimization with cpu_optimizer hugepage support (16 cores, 96GB RAM)
 - **GPU inference container** (`llama-gpu`) optimized for RTX 5090 with CUDA 13.0.2 and Blackwell architecture support
 - **vLLM GPU container** (`vllm-gpu`) for high-performance transformer model serving with vLLM 0.30.0
-- **Open WebUI container** providing a secure web interface for model interaction
-- **Isolated Docker network** (`ai-network`) with controlled inter-service communication
+- **Isolated Docker network** (`ai-network`), on which no service calls another
 
 The sandboxing approach addresses three critical security domains:
 - **Computational Security**: CPU pinning, memory limits, and resource constraints prevent resource exhaustion
@@ -154,15 +150,18 @@ Many industries require strict data isolation and processing controls. Sandboxin
 Docker containers utilize Linux namespaces to provide process-level isolation, ensuring that containerized AI models cannot interact with host processes or other containers without explicit configuration.
 
 **User Space Isolation**
-All containers implement non-root user execution:
-- **CPU containers**: Use `appuser` with dedicated group
-- **GPU containers**: Use `appuser` for privilege separation
+The three built containers run as a non-root user:
+- **CPU container**: `appuser` with a dedicated group, the Dockerfile's `USER`
+- **GPU containers**: `${UID:-1000}:${GID:-1000}`, set by the compose `user:` key over the
+  image's `appuser`. Compose reads `UID` and `GID` from the env file (`env.example` leaves
+  them commented, so the default is 1000:1000); they are meant to match the host user so
+  that Nsight output on the host mount is writable
 - This prevents privilege escalation and limits container breakout impact
 
 **Control Group (cgroup) Constraints**
 Implemented through docker-compose resource limits:
 - **CPU container**: Single container with 16 cores (0-15) and 96GB RAM limit
-- **GPU containers**: Controlled memory allocation for CUDA operations
+- **GPU containers**: no cgroup memory limit is declared
 - **CPU pinning**: Container bound to cores 0-15 via cpuset configuration
 
 ### File System Security
@@ -177,41 +176,42 @@ Immutable container file systems prevent runtime modifications and reduce attack
 **Volume Mount Restrictions**
 Selective file system mounting implemented:
 - **Model storage**: `/mnt/ai-data/models/:/app/models:ro` (read-only access)
-- **Benchmark corpus**: `./scripts/benchmark/datasets:/app/datasets:ro` (read-only, llama-cpu only)
 - **CUDA cache**: vLLM container uses multiple tmpfs mounts including `/tmp:size=4G,mode=1777` for temporary GPU operations
 
 **Temporary File System Controls**
-vLLM container implements isolated tmpfs for CUDA operations while other containers use read-only root filesystems with designated log directories.
+Both GPU containers mount a size-limited `/tmp` tmpfs for CUDA operations, and vllm-gpu adds four more for its caches. llama-cpu mounts no tmpfs. No service mounts a host log directory: container stdout is read with `make logs`.
 
 ### Network Segmentation
 
 **Bridge Network Isolation**
-Docker network `ai-network`, declared by name only so Docker supplies the defaults — the
-`bridge` driver, a Compose-assigned subnet, and `internal: false`:
+Docker network `ai-network`, a `bridge` network on a pinned subnet that is not internal:
 ```yaml
 networks:
   ai-network:
+    driver: bridge
+    internal: false
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
 ```
-No subnet is pinned here. The stack that does pin one is
-`docker-compose.agents.yaml`, whose egress-controlled network is `internal: true` on
-172.31.0.0/16.
+Egress is not restricted; [Network Access Restrictions](#principle-of-least-privilege) states
+why.
 
 **Port Mapping Controls**
 Localhost-only port binding prevents external access:
 - **llama-cpu**: `127.0.0.1:8001:8001`
 - **llama-gpu**: `127.0.0.1:8002:8002`
 - **vllm-gpu**: `127.0.0.1:8003:8003`
-- **open-webui**: `127.0.0.1:3000:8080`
 
 **Network Policy Enforcement**
-Internal Docker networking allows controlled inter-service communication while preventing external access to inference engines.
+The services share `ai-network` but do not call each other; from outside, only their loopback-bound ports reach them.
 
 ### Resource Constraints
 
 **Memory Limits**
-Hard memory limits implemented per container:
+Hard memory limits are declared for the CPU container only:
 - **CPU container**: 96GB RAM limit for large model support
-- **GPU containers**: Controlled memory allocation for CUDA operations
+- **GPU containers**: no memory limit is declared in the compose file
 - **tmpfs limits**: 4GB temporary storage for GPU CUDA cache
 
 **CPU Throttling**
@@ -231,34 +231,21 @@ deploy:
       devices:
         - driver: nvidia
           count: 1
-          capabilities: [gpu]
+          capabilities: [gpu, compute, utility]
 ```
 Ensures only authorized containers access RTX 5090 hardware acceleration.
 
 ## HTTP Server Architecture
 
-### API Gateway Pattern
+### Endpoints
 
-**Centralized Entry Point**
-Open WebUI container provides secure web interface:
-- **Port binding**: `127.0.0.1:3000:8080` for local web access
-- **Internal API routing**: Communicates with model containers via Docker network
-- **Authentication**: No external API keys required for internal communication
-
-**Request Routing**
-Model-specific endpoint distribution:
+No gateway sits in front of the services. Each serves an OpenAI-compatible API on its own
+loopback port, and a client calls the one it wants:
 - **CPU model**: Port 8001 (llama-cpu)
-- **GPU models**: Port 8002 (llama-gpu), Port 8003 (vLLM)
+- **GPU models**: Port 8002 (llama-gpu) or port 8003 (vllm-gpu), one at a time
 - **Single-model focus**: High-performance inference with dedicated resources
 
-**Protocol Translation**
-OpenAI-compatible API endpoints:
-```yaml
-environment:
-  - 'OPENAI_API_BASE_URL=http://llama-gpu:8002/v1'
-  - 'OPENAI_API_KEY=NONE'
-```
-Internal Docker networking eliminates need for external authentication keys.
+No service calls another, so no API key passes between containers.
 
 ### Authentication and Authorization
 
@@ -350,7 +337,7 @@ Memory locking is handled via the `--mlock` flag in llama.cpp server configurati
 
 **Network Access Restrictions**
 - Localhost-only port binding prevents external access to every service
-- Custom bridge networking for controlled inter-service communication
+- A custom bridge network for the stack; no service calls another over it
 - Outbound access is not restricted: the bridge network uses `internal: false` so
   containers can reach the internet (required for image and model pulls). Set
   `internal: true` only if outbound egress must be blocked.
@@ -368,7 +355,7 @@ Memory locking is handled via the `--mlock` flag in llama.cpp server configurati
 One dedicated CPU container leverages the 16-core AMD Ryzen 9950X:
 - **High-performance inference**: Container dedicated to single-model inference
 - **Resource allocation**: 16 cores (0-15) and 96GB RAM with cpuset pinning
-- **AMD optimization**: zen5_optimizer library and Zen 5 compiler flags for maximum performance
+- **AMD optimization**: cpu_optimizer library and Zen 5 compiler flags for maximum performance
 
 **Dual GPU Strategy**
 Two GPU containers optimize RTX 5090 utilization:
@@ -389,7 +376,7 @@ networks:
 Multi-stage Dockerfiles optimize local performance:
 - **Builder stage**: Compiles optimized binaries
 - **Runtime stage**: Minimal runtime environment with non-root users
-- **Hugepage optimization**: zen5_optimizer library for reduced TLB pressure
+- **Hugepage optimization**: cpu_optimizer library for reduced TLB pressure
 
 **Security for Local Use**
 Docker Compose implements security layers:
@@ -407,18 +394,16 @@ Read-only model mounts:
 ```yaml
 volumes:
   - /mnt/ai-data/models/:/app/models:ro
-  - ./scripts/benchmark/datasets:/app/datasets:ro
 ```
 Every host path a service can reach is either read-only or under `/mnt/ai-data`; no service
-writes into the worktree. Container stdout is read with `make logs`, and the structured
-observability records go to `/mnt/ai-data/logs`.
+writes into the worktree. Container stdout is read with `make logs`.
 
 
 ## Reference Files
 
 ### Docker Configuration Files
 
-- **docker/llama-cpu/Dockerfile.cpu**: AMD Zen 5 optimized CPU inference with zen5_optimizer hugepage support
+- **docker/llama-cpu/Dockerfile.cpu**: AMD Zen 5 optimized CPU inference with cpu_optimizer hugepage support
 - **docker/llama-gpu/Dockerfile.llama-gpu**: RTX 5090 optimized GPU inference with CUDA 13.0.2
 - **docker/vllm-gpu/Dockerfile.vllm-gpu**: vLLM 0.30.0 high-performance transformer serving
 - **docker-compose.inference.yaml**: Complete orchestration with security hardening
@@ -427,6 +412,6 @@ observability records go to `/mnt/ai-data/logs`.
 
 - **Process isolation**: Non-root users, capability dropping, privilege restrictions
 - **Resource constraints**: CPU pinning, memory limits, tmpfs controls
-- **Network security**: Localhost binding, custom bridge networking, internal communication
+- **Network security**: Localhost binding, custom bridge networking
 - **File system security**: Read-only containers, selective volume mounts, log isolation
 - **Health monitoring**: Comprehensive health checks, automatic restarts, failure recovery

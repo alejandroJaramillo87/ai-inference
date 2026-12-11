@@ -10,12 +10,12 @@ documented in
 Curve Optimizer -15, Curve Shaper offsets, CPU boost clock override
 +200 MHz, and FCLK 2100 MHz. That configuration was validated in 2025
 against bursty chatbot inference — one subsystem loaded at a time, minutes
-per session. The workloads now on the roadmap (multi-day training runs,
-long harness sessions) hold the CPU and GPU at sustained load
+per session. A multi-hour workload, such as batch serving on `vllm-gpu`
+while `llama-cpu` serves on the CPU, holds the CPU and GPU at sustained load
 simultaneously, a harsher envelope for power delivery and case thermals
 than the original validation ever exercised. A marginal undervolt fails
 silently: rare WHEA machine-check errors, bit flips, or a crash at hour 30
-of a training run. This phase soaks the machine at worst-case combined
+of a long run. This phase soaks the machine at worst-case combined
 load and confirms the firmware profile is stable before any long run
 trusts it.
 
@@ -27,8 +27,8 @@ electrical stability. All entries are host-side: the human runs each
 command on the workstation and records output per the
 [recording protocol](../protocol.md#recording-protocol). This phase is
 independent of the software verification phases and may run any time
-after its own preconditions are met, but it must be VERIFIED before the
-first long training run (phase 2 of the training tier onward).
+after its own preconditions are met, but it must be VERIFIED before any
+multi-hour workload relies on the firmware profile.
 
 ## Table of Contents
 
@@ -150,7 +150,7 @@ gpu-burn and mprime (or stress-ng) stressors and reads `journalctl`.
 
 The actual gate. CPU and GPU stressors run simultaneously for a minimum
 of three hours, so the power supply rails and case heat-soak see the
-worst case a training run produces. Marginal undervolts commonly survive
+worst case a sustained workload produces. Marginal undervolts commonly survive
 a 20-minute test and fail after the case reaches thermal equilibrium;
 the three-hour floor exists to get past that point.
 
@@ -232,9 +232,11 @@ during the phase:
 1. Back Curve Optimizer toward zero one step (-15 to -10 to -5 to 0),
    leaving all other settings in place.
 2. Re-run HS.3 (the combined soak). Repeat until it passes clean.
-3. Re-run the CPU benchmark suite and record the performance cost of the
-   reduced offset against the validated 26.2 percent figure in
+3. Measure the performance cost of the reduced offset and record it against
+   the validated 26.2 percent figure in
    [bios-optimizations.md](../../optimizations/bios/bios-optimizations.md).
+   The repository holds no measurement tooling while it is rewritten; the
+   CPU benchmark behind that figure is readable at commit `b6402ab`.
 4. If errors persist at Curve Optimizer 0, remove the boost clock
    override next, then re-validate FCLK 2100 MHz; update the BIOS guide
    to match whatever configuration finally passes.

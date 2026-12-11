@@ -1,10 +1,10 @@
 # Quality gate
 
 `make quality` is the pre-push gate, mandatory for humans and agents alike. It is the same
-command on the workstation and in a contained agent sandbox; this document covers what it
-runs, and what a sandbox run does not cover. It never runs pytest: `make test` is the suite
-([test-suite.md](test-suite.md)) and `make quality-full` is the workstation superset that
-adds the suite and the hardware tiers ([hardware-tiers.md](hardware-tiers.md)).
+command on the workstation and in an agent session off it; this document covers what it
+runs, and what a run off the workstation does not cover. It never runs pytest: `make test`
+is the suite ([test-suite.md](test-suite.md)) and `make quality-full` is the workstation
+superset that adds the suite and the hardware tiers ([hardware-tiers.md](hardware-tiers.md)).
 
 The recipe in `make/quality.mk` is the source of truth for the step list. When this document
 disagrees with it, the recipe is right.
@@ -22,11 +22,11 @@ disagrees with it, the recipe is right.
 
 ## What it runs
 
-Nineteen steps, cheapest first, failing on the first error:
+Sixteen steps, cheapest first, failing on the first error:
 
 1. `ruff format --check .` — formatting.
 2. `ruff check .` — lint.
-3. `mypy` — types, over the three first-party packages `pyproject.toml` names.
+3. `mypy` — types, over the first-party directories `pyproject.toml` names.
 4. `uv lock --check` — the lockfile matches `pyproject.toml`.
 5. `scripts/docs/check_doc_refs.py` — fails when a document names a repository path that
    does not exist.
@@ -37,8 +37,8 @@ Nineteen steps, cheapest first, failing on the first error:
 8. `scripts/docs/check_doc_counts.py` — compares a document against itself, so a heading
    reading `## Open (3)` must have three rows beneath it, and a runbook's tally line must
    match its `Status:` lines.
-9. `scripts/docs/check_kb_refs.py` — fails when a known-bug id cited in source has no ledger
-   row, or the reverse.
+9. `scripts/docs/check_kb_refs.py` — fails when a known-bug id cited anywhere in the tree
+   has no ledger row.
 10. `scripts/docs/check_runbook_entries.py` — fails when a verification entry names a test
     function that does not exist, or is marked `VERIFIED` with neither pasted evidence nor a
     named check.
@@ -46,50 +46,28 @@ Nineteen steps, cheapest first, failing on the first error:
     Contents disagree: an id heading two entries or reappearing after retirement, a slug
     runbook mixing in numeric ids, a ToC listing the entries in another order than the
     headings, or an entry depending on one that comes later.
-12. `scripts/docs/check_surface_census.py` — enumerates the rust-harness binaries and flags
-    from their `Flag` literals and fails when one is named in no runbook. The only gate here
-    that starts from the code rather than the documentation.
-13. `scripts/docs/check_group_pin_parity.py` — fails when one package carries two different
-    exact pins across `pyproject.toml`'s sections. The `sandbox` group deliberately re-pins
-    what core, `interp` and `training` pin, and step 4 cannot see a disagreement between two
-    literal `==` strings.
-14. `scripts/docs/check_command_prompts.py` — fails when a `bash` (or `sh`, `shell`, `zsh`)
+12. `scripts/docs/check_group_pin_parity.py` — fails when one package carries two different
+    exact pins across `pyproject.toml`'s sections. A dependency group synced on its own may
+    re-pin what core pins, and step 4 cannot see a disagreement between two literal `==`
+    strings.
+13. `scripts/docs/check_command_prompts.py` — fails when a `bash` (or `sh`, `shell`, `zsh`)
     block carries a `$ ` prompt marker, because a pasted `$ make quality` fails as a command
     named `$`. Reads neither `console` transcripts nor a runbook's Observed blocks, and skips
     frozen records.
-15. `scripts/docs/check_site_reference.py` — fails when a generated reference page under
-    `site/docs/rust-harness/reference/` disagrees with the flag table it was rendered from:
-    a binary with no page, a page for no binary, or a flag its page does not show. Runs
-    without cargo or node; `make site-check` is the workstation form that regenerates and
-    diffs.
-16. `scripts/docs/check_site_interp_reference.py` — the same check for the interp verbs
-    under `site/docs/interp/reference/`, whose pages are rendered from the CLI's argparse
-    parser. Reads the command modules as text, so it needs no Python environment beyond
-    the interpreter.
-17. `scripts/docs/check_inventory.py` — fails when a generated README table disagrees
+14. `scripts/docs/check_inventory.py` — fails when a generated README table disagrees
     with the tree it was rendered from: a test directory's table with its modules'
     docstrings and test counts, a package's with its modules, a scripts directory's with
     its header comments, a hub's with its children's READMEs, a documentation directory's
-    with its pages, `schemas/` with its contracts, `docs/agents/` with the definitions
-    under `.claude/`. It regenerates each table in memory with
-    `scripts/docs/gen_inventory.py` and prints the diff, and fails when a directory under
-    `tests/`, `training/`, `common/`, `scripts/`, `interp/` or `rust-harness/` has no README
-    with a table, or a directory under `docs/` lacks the table its shape needs.
-18. `scripts/docs/check_toc.py` — fails when a document's generated table of contents
+    with its pages, `docs/agents/` with the definitions under `.claude/`. It regenerates
+    each table in memory with `scripts/docs/gen_inventory.py` and prints the diff, and fails
+    when a directory under `tests/`, `scripts/` or `docker/` has no README with a table, or
+    a directory under `docs/` lacks the table its shape needs.
+15. `scripts/docs/check_toc.py` — fails when a document's generated table of contents
     disagrees with its H2 and H3 headings, or when a living document over 500 words with
     four or more sections carries none. It regenerates the list in memory with
-    `scripts/docs/gen_toc.py` and prints the diff; frozen records, READMEs, the
-    definitions under `.claude/` and the site's pages are never asked for one.
-19. `shellcheck --severity=warning` — shell scripts, enumerated with `find`.
-
-Then two chained gates. The rust-harness gate runs when that directory exists,
-`make -C rust-harness quality`: five offline steps and the cross-language contract tests,
-documented in [../rust-harness/testing.md](../rust-harness/testing.md) and not repeated
-here, with the rule that a green run must be read for `[SKIP]` lines rather than trusted by
-exit code. After it, `make site-build` builds the documentation site under `site/` and skips
-itself with `[SKIP]` when `site/node_modules` is absent, as in a fresh sandbox, where
-installing them would need the network. With the dependencies present the build is offline
-and fails on a broken link or anchor.
+    `scripts/docs/gen_toc.py` and prints the diff; frozen records, READMEs and the
+    definitions under `.claude/` are never asked for one.
+16. `shellcheck --severity=warning` — shell scripts, enumerated with `find`.
 
 Steps 5 and 6 are complementary rather than redundant. The reference check asks whether a
 cited path exists, which requires classifying a token as a path claim — and that classifier
@@ -105,63 +83,58 @@ passed.
 
 ## One gate, two environments
 
-Run `make quality` the same way in both. The difference is resolved inside `make/quality.mk`,
-which reads the `AI_SANDBOX` marker the sandbox image sets:
+Run `make quality` the same way in both, and nothing in the recipe asks which one it is in.
+Each environment reaches its tools through the repository's `.venv` with `uv run --no-sync`,
+which runs what is already provisioned rather than re-resolving; the two differ only in what
+was synced into it:
 
-- **Workstation** — tools come from `.venv` via `uv run --no-sync`, which runs what is already
-  provisioned rather than re-resolving, so no step touches the network. A preflight refuses
-  the run when `.venv` is missing or points at an interpreter that no longer exists, because
-  `uv --no-sync` would otherwise recreate it empty. The preflight proves the interpreter
-  exists, not that the installed set is the locked set: `--no-sync` never reconciles the two,
-  and the hardware smoke tier's `test_venv_lock.py` is what names a package the lock has
-  dropped. The host-run python targets (`eval-ft`, `generate-teacher`, and interp's
-  `steer-scorecard`, `probe-export`, `probe-eval` and `organism-*`) take the same `RUN_PY`,
-  since `python -m training` and `python -m interp` import their tiers' groups at import (KB-95);
-  `tests/training/test_host_targets.py` holds them to it.
-- **Sandbox** — tools are invoked from `PATH`. The image builds `/opt/pyenv` with
-  `uv sync --frozen --only-group dev --only-group sandbox` against `uv.lock`, so the versions
-  are the workstation's by construction rather than by transcription. There is no `.venv` to
-  confuse matters: `docker-compose.agents.yaml` masks it with a tmpfs, so the workstation's
-  venv is neither readable nor writable from inside.
+- **Workstation** — `make install` syncs core and every dependency group, torch included.
+- **Torch-free** — the `dev` and `sandbox` groups only: an agent session off the workstation,
+  or a worktree at the default `TIER=sandbox`. The versions are the workstation's by
+  construction, because both sync from `uv.lock` ([Provisioning](#provisioning)).
 
-One step cannot run in a sandbox, and says so rather than being silently absent:
+In both, a preflight refuses the run when `.venv` is missing or points at an interpreter that
+no longer exists, because `uv run --no-sync` would otherwise recreate it empty. The preflight
+proves the interpreter exists, not that the installed set is the locked set: `--no-sync`
+never reconciles the two, and the hardware smoke tier's `test_venv_lock.py` is what names a
+package the lock has dropped.
+
+Every step runs in both environments, `uv lock --check` included, and so does `make test`.
+The only `[SKIP]` lines are the two halves of `check_runbook_entries.py`, printed on any
+machine until a runbook entry names a check and is marked `VERIFIED`:
 
 ```
-[SKIP] uv lock --check: resolving the lock reaches the pytorch cu130 index, which the
-       sandbox egress allowlist does not carry. The workstation gate covers it.
+[SKIP] runbook-entries: no runbook names a check yet; nothing to resolve
+[SKIP] runbook-entries: no entry is VERIFIED yet; no evidence to check
 ```
 
-Everything else runs, including `make test` and the whole rust gate — the image carries the
-toolchain pinned by `rust-harness/rust-toolchain.toml`, a prefetched crate registry so no step
-needs the network, and numpy at the `uv.lock` pin. `runtime/src/npz.rs` shells out to
-`np.load`, so `cargo test` fails outright without numpy rather than skipping. Rebuild the
-image with `make agent-sandbox-build` after changing `docker/agents/Dockerfile.agents`,
-`uv.lock`, or `rust-harness/Cargo.lock`.
+Any other `[SKIP]` is a degraded run.
 
 Prefer `mypy --no-incremental` when the result matters: a warm `.mypy_cache` makes the
 incremental run non-deterministic, and the same command can pass incrementally while failing
 under `--no-incremental`.
 
-What stays workstation-only is the lock check above, the site build in a fresh sandbox, GPU
-work, the service healthchecks, and anything under `/mnt/ai-data`. **Re-run `make quality`
-on the workstation before every push regardless: the sandbox proves the code, not the
+What stays workstation-only is GPU work, the hardware tier, the service healthchecks, and
+anything under `/mnt/ai-data`. **A green run off the workstation proves the code, not the
 hardware.**
 
 ## Provisioning
 
-`make install` is the full provision (`--all-groups --all-extras`), and the repair whenever
+`make install` is the full provision (`uv sync --all-groups`), and the repair whenever
 the smoke tier reports drift: sync removes what the lock no longer lists. A bare `uv sync` is
-a safe repair: `pyproject.toml` names all four dependency groups in `[tool.uv] default-groups`
+a safe repair: `pyproject.toml` names every dependency group in `[tool.uv] default-groups`
 precisely so the reflexive command cannot strip an environment down.
 
-Provision a worktree with `make worktree-<name> TIER=full` when it will run the training suite
-or GPU work. The default `TIER=sandbox` is torch-free, and its torch-gated tests skip rather
-than fail — so a green partial run looks like a pass. The suite states which it was beside
-the summary, and `make quality-full` refuses the torch-free tier outright
-([test-suite.md](test-suite.md)).
+Provision a worktree with `make worktree-<name> TIER=full` when it will run the hardware tier
+or GPU work. The default `TIER=sandbox` is torch-free, so it runs the whole default selection
+but cannot reach the GPU: the hardware tier is the part it cannot run. The suite states which
+tier it was beside the summary, and `make quality-full` refuses the torch-free tier outright
+([test-suite.md](test-suite.md)). An agent session off the workstation syncs the same two
+groups into its own `.venv`; the command is in
+[../os/python/uv-dependencies.md](../os/python/uv-dependencies.md#the-sandbox-dependency-group).
 
 ## Related
 
 - [README.md](README.md) — the testing strategy this gate is one layer of
-- [../rust-harness/testing.md](../rust-harness/testing.md) — the rust half of the gate
-- [../agents/README.md](../agents/README.md) — the agent sandbox itself
+- [../../AGENTS.md](../../AGENTS.md#execution-environment-agents) — what an agent session off
+  the workstation can and cannot run

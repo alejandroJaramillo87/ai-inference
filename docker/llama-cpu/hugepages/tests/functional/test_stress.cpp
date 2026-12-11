@@ -1,7 +1,7 @@
 /*
  * test_stress.cpp
  *
- * Stress testing for the zen5_optimizer library.
+ * Stress testing for the cpu_optimizer library.
  * Tests reliability under heavy load, concurrent operations,
  * and memory pressure scenarios.
  */
@@ -62,7 +62,7 @@ void* stress_worker(void* arg) {
 
     for (int i = 0; i < data->num_allocations && !stop_flag; i++) {
         snprintf(filename, sizeof(filename),
-                 "/tmp/zen5_stress_t%d_a%d.dat", data->thread_id, i);
+                 "/tmp/cpu_stress_t%d_a%d.dat", data->thread_id, i);
 
         // Alternate between medium and large sizes
         size_t size = (i % 2 == 0) ? MEDIUM_SIZE : LARGE_SIZE;
@@ -108,7 +108,7 @@ int main() {
     PRINT_RUN("Test 1: Rapid allocation/deallocation cycles");
     printf("  Performing %d iterations...\n", RAPID_CYCLES);
     {
-        const char* test_file = "/tmp/zen5_stress_rapid.dat";
+        const char* test_file = "/tmp/cpu_stress_rapid.dat";
         bool cycles_passed = true;
         clock_t start_time = clock();
 
@@ -227,7 +227,7 @@ int main() {
         // Try to allocate up to 10 large files
         for (int i = 0; i < 10; i++) {
             char filename[256];
-            snprintf(filename, sizeof(filename), "/tmp/zen5_pressure_%d.dat", i);
+            snprintf(filename, sizeof(filename), "/tmp/cpu_pressure_%d.dat", i);
             filenames.push_back(filename);
 
             if (!create_test_file(filename, PRESSURE_SIZE)) {
@@ -297,7 +297,7 @@ int main() {
         for (int i = 0; i < MIXED_ITERATIONS && mixed_passed; i++) {
             size_t size = sizes[i % num_sizes];
             char filename[256];
-            snprintf(filename, sizeof(filename), "/tmp/zen5_mixed_%d.dat", i);
+            snprintf(filename, sizeof(filename), "/tmp/cpu_mixed_%d.dat", i);
 
             if (!create_test_file(filename, size)) {
                 // May fail for 2GB file, that's OK

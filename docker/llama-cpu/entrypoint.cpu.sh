@@ -1,11 +1,11 @@
 #!/bin/bash
 set -e
 
-# The llama-cpu service's entrypoint: starts llama-server with the zen5_optimizer
+# The llama-cpu service's entrypoint: starts llama-server with the cpu_optimizer
 # interceptor preloaded, so mmap() of the model is backed by huge pages.
 
 # Required environment variables (fail fast if missing)
-# Compose computes MODEL_PATH from LLAMA_CPU_MODEL/LLAMA_ZEN5_MODEL (docker-compose.inference.yaml)
+# Compose computes MODEL_PATH from LLAMA_CPU_MODEL (docker-compose.inference.yaml)
 MODEL_PATH=${MODEL_PATH:?MODEL_PATH environment variable is required}
 SERVER_PORT=${SERVER_PORT:?SERVER_PORT environment variable is required}
 THREADS=${THREADS:?THREADS environment variable is required}
@@ -48,10 +48,10 @@ export OMP_NUM_THREADS="${THREADS}"
 
 # The hugepage wrapper is a measured arm, not a constant. Benchmarking it means running
 # this same image with HUGEPAGES=off, so the preload is conditional rather than baked in
-# (docs/optimizations/README.md, scripts/benchmark -> python -m bench).
+# (docs/optimizations/README.md).
 HUGEPAGES=${HUGEPAGES:-on}
 if [[ "$HUGEPAGES" == "on" ]]; then
-    export LD_PRELOAD="/app/libzen5_optimizer.so${LD_PRELOAD:+:$LD_PRELOAD}"
+    export LD_PRELOAD="/app/libcpu_optimizer.so${LD_PRELOAD:+:$LD_PRELOAD}"
 fi
 
 # Base arguments: the required flags, plus the two that are always passed.
@@ -117,7 +117,7 @@ echo "[HUGEPAGES] Configuration:"
 echo "  - Architecture: znver5 (Zen 5 native)"
 echo "  - BLAS: Disabled"
 echo "  - AVX-512: Enabled (VNNI, VBMI, BF16)"
-echo "  - Hugepages: ${HUGEPAGES} (zen5_optimizer)"
+echo "  - Hugepages: ${HUGEPAGES} (cpu_optimizer)"
 echo "  - Port: ${SERVER_PORT}"
 echo "  - Threads: ${THREADS}"
 echo "  - Model: ${MODEL_PATH}"
@@ -139,8 +139,8 @@ if [[ "$JINJA_ENABLED" == "true" ]]; then
     echo "  - Jinja templates: enabled"
 fi
 
-# Hugepage counters before the weights are mapped: the "after" side is read by the
-# benchmark suite, and the delta is the evidence that the wrapper actually took pages.
+# Hugepage counters before the weights are mapped: compared with /proc/meminfo after
+# load, the delta is the evidence that the wrapper actually took pages.
 echo "[HUGEPAGES] Memory status before model load:"
 grep -E '^(HugePages_Total|HugePages_Free|Hugepagesize)' /proc/meminfo | sed 's/^/  /' || true
 

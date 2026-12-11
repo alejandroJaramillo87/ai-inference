@@ -25,7 +25,7 @@ NC='\033[0m' # No Color
 
 # Configuration
 BUILD_DIR="../build"
-LIB_NAME="libzen5_optimizer.so"
+LIB_NAME="libcpu_optimizer.so"
 VERBOSE=0
 USE_VALGRIND=0
 TEST_FILTER=""

@@ -34,9 +34,9 @@ class TestLooksLikePath:
     @pytest.mark.parametrize(
         "token",
         [
-            "runtime/src/pyenv.rs",
+            "src/memory/hugepage_wrapper.cpp",
             "/docker/llama-cpu/Dockerfile.cpu",  # leading slash means repo root
-            "docs/rust-harness/",  # multi-segment directory
+            "docs/inference/",  # multi-segment directory
             "./scripts/agents/guard.sh",
         ],
     )
@@ -48,10 +48,10 @@ class TestLooksLikePath:
         [
             ("nvidia/cuda:13.0.2-cudnn-devel-ubuntu24.04", "container image tag"),
             ("ghcr.io/astral-sh/uv:0.11.28", "registry reference"),
-            ("LD_PRELOAD=/app/libzen5_optimizer.so", "assignment, not a path"),
+            ("LD_PRELOAD=/app/libcpu_optimizer.so", "assignment, not a path"),
             ("/mnt/ai-data/models/", "host path outside the repo"),
             ("~/.claude/CLAUDE.md", "home-relative host path"),
-            ("../../schemas/", "relative to something stated in prose"),
+            ("../../docs/", "relative to something stated in prose"),
             ("mlruns/", "single-segment directory created at run time"),
             ("model/", "single-segment directory created at run time"),
             ("docker-compose*.yml", "glob, not one file"),
@@ -66,9 +66,9 @@ class TestLooksLikePath:
 
 class TestExtractRefs:
     def test_strips_a_trailing_line_reference(self, mod):
-        # `file.rs:53` and `file.rs:53-61` both name the file, not a sibling.
-        got = mod.extract_refs("see `runtime/src/pyenv.rs:53` and `a/b.py:1-11`")
-        assert [t for _, t in got] == ["runtime/src/pyenv.rs", "a/b.py"]
+        # `file.sh:53` and `file.py:1-11` both name the file, not a sibling.
+        got = mod.extract_refs("see `scripts/agents/guard.sh:53` and `a/b.py:1-11`")
+        assert [t for _, t in got] == ["scripts/agents/guard.sh", "a/b.py"]
 
     def test_reports_the_line_the_reference_sits_on(self, mod):
         got = mod.extract_refs("intro\n\nsee `docs/README.md` here\n")
@@ -80,10 +80,8 @@ class TestExtractRefs:
 
 class TestExtractLinks:
     def test_takes_relative_targets_and_drops_anchors(self, mod):
-        text = "[a](../agents/tooling-parity.md) [b](https://x.dev) [c](#section)"
-        assert [t for _, t in mod.extract_links(text)] == [
-            "../agents/tooling-parity.md"
-        ]
+        text = "[a](../agents/roles.md) [b](https://x.dev) [c](#section)"
+        assert [t for _, t in mod.extract_links(text)] == ["../agents/roles.md"]
 
     def test_strips_a_fragment_from_a_file_link(self, mod):
         got = mod.extract_links("[x](../os/storage-configuration.md#layout)")
@@ -102,8 +100,13 @@ class TestResolves:
         assert mod.resolves("/AGENTS.md", doc, repo_root)
 
     def test_a_path_relative_to_the_citing_document_resolves(self, mod, repo_root):
-        doc = repo_root / "rust-harness" / "README.md"
-        assert mod.resolves("runtime/src/pyenv.rs", doc, repo_root)
+        doc = repo_root / "docker" / "llama-cpu" / "hugepages" / "README.md"
+        assert mod.resolves("src/memory/hugepage_wrapper.cpp", doc, repo_root)
+
+    def test_a_path_relative_to_a_subproject_root_resolves(self, mod, repo_root):
+        """A page under the interceptor's docs/ cites src/ against its root."""
+        doc = repo_root / "docker" / "llama-cpu" / "hugepages" / "docs" / "x.md"
+        assert mod.resolves("src/memory/hugepage_wrapper.cpp", doc, repo_root)
 
     def test_a_path_that_exists_nowhere_does_not_resolve(self, mod, repo_root):
         doc = repo_root / "AGENTS.md"
@@ -116,10 +119,10 @@ class TestIsExempt:
     @pytest.mark.parametrize(
         "rel",
         [
-            "docs/training/investigations/d5_recipe_system_investigation.md",
-            "docs/training/investigations/unified_cli_investigation.md",
-            "docs/verification/archive/gemma-4-conformance_investigation.md",
-            "common/obs/vendor/uplot/README.md",
+            "docs/inference/investigations/kv_cache_investigation.md",
+            "docs/os/cuda_upgrade_investigation.md",
+            "docs/verification/archive/ledger-archive.md",
+            "scripts/vendor/tool/README.md",
         ],
     )
     def test_dated_records_and_vendored_trees_are_exempt(self, mod, rel):
@@ -132,11 +135,10 @@ class TestIsExempt:
             "docs/README.md",
             "tests/README.md",
             # Exempt until 2026-08-08, when the exemption was measured to be
-            # protecting nothing: the one genuinely stale document under this
-            # directory is the conformance investigation, which stays exempt
-            # through EXEMPT_PARTS and EXEMPT_SUFFIXES either way.
+            # protecting nothing: the frozen records under this directory stay
+            # exempt through EXEMPT_PARTS and EXEMPT_SUFFIXES either way.
             "docs/verification/bugs/known-bugs.md",
-            "docs/verification/training/fine-tuning-loop.md",
+            "docs/verification/hardware/hardware-stress.md",
         ],
     )
     def test_living_documents_are_in_scope(self, mod, rel):

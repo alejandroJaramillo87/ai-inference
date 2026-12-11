@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(zen5_optimizer VERSION 0.1.0 LANGUAGES C CXX)
+project(cpu_optimizer VERSION 0.1.0 LANGUAGES C CXX)
 
 # C++ standard
 set(CMAKE_CXX_STANDARD 17)
@@ -16,7 +16,7 @@ option(ENABLE_HUGEPAGES "Enable huge page support" ON)
 option(ENABLE_DEBUG_PRINT "Enable debug output" OFF)
 
 # Zen 5 specific compiler flags
-set(ZEN5_FLAGS
+set(CPU_FLAGS
     -march=znver5
     -mtune=znver5
     -mavx512f
@@ -48,57 +48,57 @@ set(RELEASE_FLAGS
 
 # Add flags based on build type
 if(CMAKE_BUILD_TYPE MATCHES Release)
-    add_compile_options(${ZEN5_FLAGS} ${WARNING_FLAGS} ${RELEASE_FLAGS})
+    add_compile_options(${CPU_FLAGS} ${WARNING_FLAGS} ${RELEASE_FLAGS})
 else()
-    add_compile_options(${ZEN5_FLAGS} ${WARNING_FLAGS} -O0 -g)
+    add_compile_options(${CPU_FLAGS} ${WARNING_FLAGS} -O0 -g)
 endif()
 
 # Library source files
 set(LIB_SOURCES
-    src/zen5_optimizer.cpp
+    src/cpu_optimizer.cpp
     src/cpu_validator.cpp
     src/memory/hugepage_wrapper.cpp
 )
 
 # Create shared library
-add_library(zen5_optimizer SHARED ${LIB_SOURCES})
+add_library(cpu_optimizer SHARED ${LIB_SOURCES})
 
 # Set library properties
-set_target_properties(zen5_optimizer PROPERTIES
+set_target_properties(cpu_optimizer PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION 1
     POSITION_INDEPENDENT_CODE ON
 )
 
 # Include directories
-target_include_directories(zen5_optimizer
+target_include_directories(cpu_optimizer
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
 # Compile definitions
 # Note: ENABLE_HUGEPAGES, DEBUG_OUTPUT, MIN_SIZE_FOR_HUGEPAGES, and
-# ZEN5_OPTIMIZER_NAME are already defined in src/config.h
+# CPU_OPTIMIZER_NAME are already defined in src/config.h
 # CMake options here override config.h defaults if needed
 
 if(NOT ENABLE_HUGEPAGES)
-    target_compile_definitions(zen5_optimizer PRIVATE ENABLE_HUGEPAGES=0)
+    target_compile_definitions(cpu_optimizer PRIVATE ENABLE_HUGEPAGES=0)
 endif()
 
 if(ENABLE_DEBUG_PRINT)
-    target_compile_definitions(zen5_optimizer PRIVATE DEBUG_OUTPUT=1)
+    target_compile_definitions(cpu_optimizer PRIVATE DEBUG_OUTPUT=1)
 else()
-    target_compile_definitions(zen5_optimizer PRIVATE DEBUG_OUTPUT=0)
+    target_compile_definitions(cpu_optimizer PRIVATE DEBUG_OUTPUT=0)
 endif()
 
 # Link libraries
-target_link_libraries(zen5_optimizer
+target_link_libraries(cpu_optimizer
     PRIVATE
         dl  # For dlsym
 )
 
 # Install targets
-install(TARGETS zen5_optimizer
+install(TARGETS cpu_optimizer
     LIBRARY DESTINATION lib
 )
 
@@ -110,7 +110,7 @@ endif()
 
 # Print configuration summary
 message(STATUS "===========================================")
-message(STATUS "zen5_optimizer Configuration")
+message(STATUS "cpu_optimizer Configuration")
 message(STATUS "===========================================")
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 message(STATUS "Enable hugepages: ${ENABLE_HUGEPAGES}")

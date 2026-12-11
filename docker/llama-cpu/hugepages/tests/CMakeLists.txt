@@ -1,5 +1,5 @@
 # tests/CMakeLists.txt
-# Build configuration for zen5_optimizer test suite
+# Build configuration for cpu_optimizer test suite
 
 # Test include directories
 set(TEST_INCLUDE_DIRS
@@ -15,7 +15,7 @@ set(TEST_CXX_FLAGS
 )
 
 # Function to create a test executable
-function(add_zen5_test test_name test_source)
+function(add_cpu_test test_name test_source)
     add_executable(${test_name} ${test_source})
 
     target_include_directories(${test_name}
@@ -47,14 +47,14 @@ endfunction()
 file(GLOB UNIT_TEST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/unit/test_*.cpp")
 foreach(test_source ${UNIT_TEST_SOURCES})
     get_filename_component(test_name ${test_source} NAME_WE)
-    add_zen5_test(${test_name} ${test_source})
+    add_cpu_test(${test_name} ${test_source})
 endforeach()
 
 # Functional tests
 file(GLOB FUNCTIONAL_TEST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/functional/test_*.cpp")
 foreach(test_source ${FUNCTIONAL_TEST_SOURCES})
     get_filename_component(test_name ${test_source} NAME_WE)
-    add_zen5_test(${test_name} ${test_source})
+    add_cpu_test(${test_name} ${test_source})
 endforeach()
 
 # Integration tests (shell scripts - don't need to be compiled)

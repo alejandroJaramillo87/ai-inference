@@ -39,9 +39,9 @@ def test_write_under_models_dir_blocked(run_script):
 
 
 def test_lowercase_write_under_models_dir_blocked(run_script):
-    # OpenCode normalizes tool names to lowercase and pipes them to the same
-    # guard (guard.sh:43,50 match "write" alongside "Write"). The models-dir
-    # write policy must apply identically regardless of case.
+    # guard.sh matches the lowercase tool names alongside the capitalized ones
+    # Claude Code sends, so "write" reaches the same branch as "Write". The
+    # models-dir write policy must apply identically regardless of case.
     result = run_script(
         "agents/guard.sh",
         stdin=guard_input("write", file_path="/mnt/ai-data/models/x.gguf"),
@@ -51,8 +51,8 @@ def test_lowercase_write_under_models_dir_blocked(run_script):
 
 
 def test_lowercase_bash_write_under_models_dir_blocked(run_script):
-    # Lowercase "bash" (guard.sh:57) must trip the same models-dir write guard
-    # as capitalized "Bash".
+    # Lowercase "bash" must trip the same models-dir write guard as
+    # capitalized "Bash".
     result = run_script(
         "agents/guard.sh",
         stdin=guard_input("bash", command="touch /mnt/ai-data/models/x.gguf"),
@@ -107,12 +107,12 @@ def test_key_material_read_blocked(run_script):
     # assert the hook denies the same paths independently, so the two layers the
     # documentation claims actually both exist.
     for path in (
-        "/home/node/.ssh/id_ed25519",
-        "/home/node/.aws/credentials",
-        "/home/node/.aws/config",
-        "/work/certs/server.pem",
-        "/work/certs/client.p12",
-        "/work/certs/tls.key",
+        "/home/user/.ssh/id_ed25519",
+        "/home/user/.aws/credentials",
+        "/home/user/.aws/config",
+        "/repo/certs/server.pem",
+        "/repo/certs/client.p12",
+        "/repo/certs/tls.key",
     ):
         result = run_script(
             "agents/guard.sh", stdin=guard_input("Read", file_path=path)
@@ -127,7 +127,7 @@ def test_key_material_indirection_blocked(run_script):
     for command in (
         "cat $(echo ~/.ssh/id_rsa)",
         "grep -r AKIA ~/.aws/credentials",
-        "openssl x509 -in /work/certs/server.pem -noout",
+        "openssl x509 -in /repo/certs/server.pem -noout",
     ):
         result = run_script(
             "agents/guard.sh", stdin=guard_input("Bash", command=command)

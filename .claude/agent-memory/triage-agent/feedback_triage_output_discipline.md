@@ -22,5 +22,3 @@ field (package table, unverified list, seams, dedupe map), not in per-finding pr
 Quote verification is still mandatory - open every cited file at the cited line - but the
 result of that check is expressed as `quote_status` plus a corrected `line`, not as a
 transcription of the quote.
-
-Related: [[project-gemma4-conformance-audit]]

@@ -73,8 +73,8 @@ int main() {
     PRINT_RUN("Test 1: mmap allocation speed");
     printf("  Comparing %d allocations...\n", ITERATIONS);
     {
-        const char* huge_file = "/tmp/zen5_perf_huge.dat";
-        const char* regular_file = "/tmp/zen5_perf_regular.dat";
+        const char* huge_file = "/tmp/cpu_perf_huge.dat";
+        const char* regular_file = "/tmp/cpu_perf_regular.dat";
 
         // Create test files
         PRINT_INFO("Creating test files...");
@@ -169,7 +169,7 @@ int main() {
     // Test 2: Sequential memory access speed
     PRINT_RUN("Test 2: Sequential memory access speed");
     {
-        const char* test_file = "/tmp/zen5_perf_access.dat";
+        const char* test_file = "/tmp/cpu_perf_access.dat";
         const size_t TEST_SIZE = 1024 * 1024 * 1024;  // 1GB for both tests
 
         PRINT_INFO("Creating 1GB test file...");
@@ -221,8 +221,8 @@ int main() {
     // Test 3: Random access pattern (TLB stress)
     PRINT_RUN("Test 3: Random access pattern (TLB efficiency)");
     {
-        const char* huge_file = "/tmp/zen5_perf_tlb_huge.dat";
-        const char* regular_file = "/tmp/zen5_perf_tlb_regular.dat";
+        const char* huge_file = "/tmp/cpu_perf_tlb_huge.dat";
+        const char* regular_file = "/tmp/cpu_perf_tlb_regular.dat";
         const int NUM_ACCESSES = 100000;
 
         PRINT_INFO("Creating test files...");
@@ -314,7 +314,7 @@ int main() {
     // Test 4: Library overhead measurement
     PRINT_RUN("Test 4: Library interception overhead");
     {
-        const char* test_file = "/tmp/zen5_perf_overhead.dat";
+        const char* test_file = "/tmp/cpu_perf_overhead.dat";
         const int OVERHEAD_ITERATIONS = 100;
 
         PRINT_INFO("Creating small test file...");

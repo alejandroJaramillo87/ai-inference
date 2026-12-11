@@ -8,23 +8,14 @@ env/
 venv/
 .venv
 .pytest_cache/
-# pytest tmp_path base, used only where the default temp dir is mounted noexec
-# (the agent sandbox); see the probe in tests/conftest.py
+# pytest tmp_path base, used only where the default temp dir is mounted noexec;
+# see the probe in tests/conftest.py
 .pytest-tmp/
 
 # Environment variables
 .env
 .env.local
 .env.*.local
-# Per-tier secrets (HF_TOKEN etc.); templates are env.<tier>.example
-.env.interp
-.env.training
-
-
-# Benchmark results
-benchmark_results_*.json
-test_with_responses.json
-*.benchmark.json
 
 # IDE
 .vscode/
@@ -43,87 +34,43 @@ Thumbs.db
 # Compiled binaries
 scripts/optimizations/copy_to_hugetlbfs
 
-# Model weights staged inside the worktree for agent-sandbox sessions. The
-# sandbox mounts only the worktree, so a checkpoint has to live here to be
-# reachable; multi-GB binaries must never reach a commit.
-# Leading slash matters: a bare `models/` also matches training/models/, which is
-# source.
-/models/
+# Model weights live on the data SSD, never in a checkout; these catch a stray
+# checkpoint before a multi-GB binary reaches a commit.
 *.gguf
 *.safetensors
-# The committed test fixtures are the deliberate exception: they are kilobytes,
-# they are the golden inputs the runtime's tests load, and rust-harness/fixtures
-# is where regenerating them writes. Without these negations `git add` would need
-# -f every time the fixture is regenerated.
-#
-# The safetensors negation is not a convenience. Until it existed the tiny
-# checkpoints were ignored while their config.json was tracked, so a fresh clone
-# carried half a fixture and `make quality` failed three cpu_reference tests with
-# "missing model.safetensors" until someone happened to run `tiny-model` by hand.
-# The generator is still the source of truth -- cpu_reference regenerates and
-# byte-compares, so a stale committed fixture fails the gate -- but the gate now
-# passes on a clone, which is the whole point of a gate.
-#
-# It also makes the transformers-authored fixture possible at all. That one is
-# built by torch and cannot be regenerated in the sandbox, so committing its
-# weights is the only way the sandbox can check anything against it.
-!rust-harness/fixtures/*.gguf
-!rust-harness/fixtures/**/*.safetensors
 
-# Tier E ladder references: real-checkpoint captures at a 262144-wide vocab run
-# to tens of megabytes per size, so they are regenerated per run rather than
-# committed. One directory per model: e4b/ by default, e2b/ when a run passes
-# REFERENCE=; the tracked entries under reference/ are all files. The commands
-# that produce them are in the directory's README; `make harness-clean`
-# removes them.
-/rust-harness/fixtures/reference/*/
+# Directories the removed agent tooling (2026-12-11) wrote into a checkout: model
+# weights staged under /models/, exported transcripts under /logs/, and the token
+# usage ledger under /.agent-state/. Nothing writes them now, but a checkout that
+# still holds them must not commit them, and the inventory and retired-names gates
+# skip an anchored ignored directory rather than read it. Delete them when
+# convenient. The leading slash confines each rule to the root.
+/models/
+/logs/
+/.agent-state/
 
 # Claude Code per-session runtime state. The lock records a live sessionId, pid,
 # and acquisition time; it is regenerated every session and must never be
 # committed. settings.local.json is per-checkout permission state, accreted by
-# approving prompts with "don't ask again": the host copy and every sandbox
-# worktree copy answer different questions, so tracking it would merge two
-# policies into one that nobody decided. Standing policy belongs in
-# .claude/settings.json, which is tracked. Everything else under .claude/ --
-# agents, commands, skills, and agent-memory -- is version-controlled on purpose.
+# approving prompts with "don't ask again": every checkout and worktree answers
+# different questions, so tracking it would merge several policies into one that
+# nobody decided. Standing policy belongs in .claude/settings.json, which is
+# tracked. Everything else under .claude/ -- agents, commands, skills, and
+# agent-memory -- is version-controlled on purpose.
 .claude/scheduled_tasks.lock
 .claude/settings.local.json
-
-# Repo-local agent and evaluation workflow state, not run data -- both are tied to a
-# checkout rather than to the workstation, which is why they are not under /mnt/ai-data:
-#   logs/sessions/  exported agent transcripts (make agent-export, SESSIONS_DIR)
-#   logs/eval/      serve-eval reports (training/commands/serve_eval.py, anchored to REPO_ROOT)
-# Leading slash matters: a bare `logs/` would also match docs/ prose paths and interp/logs.
-/logs/
-
-# Rust harness session transcripts: the container's working directory, where it writes
-# session.jsonl and probe-flags.jsonl on every run (docker-compose.rust-harness.yaml:42).
-# Pre-created user-owned by make/harness.mk so the container's ${UID} can write into it.
-/sessions/
 
 # Temporary files
 *.tmp
 *.bak
 CLEANUP_PLAN.md
 
-# Agent tooling state (token usage ledger written by usage.ts)
-.agent-state/
-
 # Lint cache
 .ruff_cache/
 .coverage
 
-# Browser verification harness dependencies (scripts/obs)
+# Scratch Node installs. Nothing in the tree is a Node package, so any of these is
+# the residue of a stray `npm install`.
 node_modules/
 package-lock.json
 package.json
-
-# The documentation site is the one place a package.json and its lockfile are the pin
-# rather than a scratch install, so it is carved back out of the rule above. Its build
-# output and Docusaurus cache stay ignored.
-!/site/package.json
-!/site/package-lock.json
-/site/build/
-/site/.docusaurus/
-
-

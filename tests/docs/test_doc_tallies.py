@@ -78,8 +78,8 @@ class TestCountStatuses:
         """Trap 1: only column zero counts.
 
         A sentence naming an entry's status inside a paragraph is prose about
-        the entry, not the entry's status line. One such line lived in
-        rust-harness.md; counting it would have inflated the tally by one.
+        the entry, not the entry's status line. One such line once lived in a
+        runbook; counting it would have inflated the tally by one.
         """
         text = (
             "Status: VERIFIED 2026-08-14\n"
@@ -95,16 +95,16 @@ class TestCountStatuses:
     def test_a_parent_entry_needs_no_status_of_its_own(self, mod):
         """Trap 2: statuses are not one per heading.
 
-        rust-harness.md RH.9 heads RH.9a through RH.9d and carries no status
-        itself; each child carries one. Requiring a status per heading would
-        report the parent as missing and the tally as short by one.
+        A parent HS.2 heads HS.2a through HS.2c and carries no status itself;
+        each child carries one. Requiring a status per heading would report the
+        parent as missing and the tally as short by one.
         """
         text = (
-            "## RH.9 Interp chain on real weights\n\n"
+            "## HS.2 Memory under load\n\n"
             "Prose, no status.\n\n"
-            "### RH.9a Activation capture\n\nStatus: VERIFIED 2026-08-14\n\n"
-            "### RH.9b Probe training\n\nStatus: VERIFIED 2026-08-14\n\n"
-            "### RH.9d Steering\n\nStatus: BLOCKED 2026-08-14. Needs a checkpoint.\n"
+            "### HS.2a Huge pages\n\nStatus: VERIFIED 2026-08-14\n\n"
+            "### HS.2b Pinned buffers\n\nStatus: VERIFIED 2026-08-14\n\n"
+            "### HS.2c Swap pressure\n\nStatus: BLOCKED 2026-08-14. Needs a swap file.\n"
         )
         counts, _ = mod.count_statuses(text)
         assert counts["VERIFIED"] == 2
@@ -113,16 +113,15 @@ class TestCountStatuses:
     def test_entry_numbering_is_not_the_count(self, mod):
         """Trap 3: identifiers are neither contiguous nor sequential.
 
-        The interp runbook, while its ids were numbers, reached 13 entries
-        with no thirteenth id, because an interstitial `9b` sat between `9` and
-        `10`; the legacy runbooks keep that shape. Counting identifiers, or
-        trusting the highest one, gets a different answer than counting
-        statuses.
+        A runbook whose ids were numbers once reached 13 entries with no
+        thirteenth id, because an interstitial `9b` sat between `9` and `10`;
+        legacy ids keep that shape. Counting identifiers, or trusting the
+        highest one, gets a different answer than counting statuses.
         """
         text = (
-            "## RH.9 Harvest\n\nStatus: VERIFIED 2026-08-14\n\n"
-            "## RH.9b Chunked-capture crash recovery\n\nStatus: PENDING\n\n"
-            "## RH.10 Capture garbage collection\n\nStatus: PENDING\n"
+            "## HS.3 Sustained load\n\nStatus: VERIFIED 2026-08-14\n\n"
+            "## HS.3b Thermal recovery\n\nStatus: PENDING\n\n"
+            "## HS.4 Disk throughput\n\nStatus: PENDING\n"
         )
         counts, _ = mod.count_statuses(text)
         assert sum(counts.values()) == 3
@@ -133,7 +132,7 @@ class TestCountStatuses:
             ("Status: VERIFIED 2026-08-14", "VERIFIED"),
             ("Status: VERIFIED 2026-08-09 in favor of the modeling code.", "VERIFIED"),
             ("Status: PENDING (run 2026-08-14; reopened 2026-08-15 -- U7)", "PENDING"),
-            ("Status: BLOCKED 2026-08-14. Needs the instruction-tuned E4B.", "BLOCKED"),
+            ("Status: BLOCKED 2026-08-14. Needs the second GPU.", "BLOCKED"),
             ("Status: VERIFIED", "VERIFIED"),
         ],
     )
@@ -162,7 +161,7 @@ class TestFindTallies:
         ]
 
     def test_prose_may_continue_past_the_tally(self, mod):
-        """rust-harness.md names its blocked entries in the same sentence."""
+        """A runbook may name its blocked entries in the same sentence."""
         text = "**Entries: 16 verified, 5 blocked, 1 pending, of 22.** The five\n"
         assert mod.find_tallies(text)[0][2] == 22
 

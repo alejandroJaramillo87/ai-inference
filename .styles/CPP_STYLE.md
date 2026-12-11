@@ -45,7 +45,7 @@ typedef void* (*mmap_fn_t)(void*, size_t, ...);   // type aliases: snake_case + 
 const size_t MIN_HUGEPAGE_SIZE = 1ULL << 30;      // constants: UPPERCASE
 static HugePageAllocation* g_allocations;         // globals: g_ prefix
 size_t total_allocated_;                          // members: trailing underscore
-namespace zen5_turbo { }                          // namespaces: lowercase
+namespace cpu_optimizer { }                       // namespaces: lowercase
 ```
 
 ## File Organization
@@ -54,14 +54,14 @@ namespace zen5_turbo { }                          // namespaces: lowercase
 /*
  * filename.cpp — brief description of file purpose.
  */
-#ifndef ZEN5_TURBO_MODULE_NAME_H          // header guards for .h files
-#define ZEN5_TURBO_MODULE_NAME_H
+#ifndef CPU_OPTIMIZER_MODULE_NAME_H       // header guards for .h files
+#define CPU_OPTIMIZER_MODULE_NAME_H
 
 #include <sys/mman.h>    // system includes first
 #include <dlfcn.h>       // library includes second
 #include "config.h"      // project includes last
 
-#endif  // ZEN5_TURBO_MODULE_NAME_H
+#endif  // CPU_OPTIMIZER_MODULE_NAME_H
 ```
 
 Keep includes minimal and ordered. Avoid C++ streams and STL in intercepted paths; avoid
@@ -72,7 +72,7 @@ umbrella headers.
 All output goes to stderr with a consistent prefix. Error messages carry context and a solution:
 
 ```cpp
-#define LOG_PREFIX "[zen5-optimizer]"
+#define LOG_PREFIX "[cpu-optimizer]"
 
 fprintf(stderr, "%s Allocated %.2f GB with MAP_HUGETLB\n",
         LOG_PREFIX, size / (1024.0 * 1024.0 * 1024.0));

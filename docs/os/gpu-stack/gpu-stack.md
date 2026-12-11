@@ -19,7 +19,7 @@ Understanding the NVIDIA GPU software stack that powers our AI experiments works
    1. [Driver Issues](#driver-issues)
    2. [CUDA Issues](#cuda-issues)
    3. [cuDNN Issues](#cudnn-issues)
-7. [Performance Verification](#performance-verification)
+7. [Post-Installation Check](#post-installation-check)
 8. [Architecture-Specific Features](#architecture-specific-features)
 9. [Next Steps](#next-steps)
 
@@ -152,13 +152,14 @@ python -c "import torch; print(torch.backends.cudnn.version())"
 scripts/setup/setup_cudnn.sh
 ```
 
-## Performance Verification
+## Post-Installation Check
 
-After installation, verify performance:
+After installation, run the hardware smoke tier. Its GPU tests check that PyTorch sees a
+CUDA device, that the device reports compute capability 12.0, and that a BF16 matrix
+multiply executes; the tier finishes in under five minutes and measures no performance.
 
 ```bash
-# Run GPU benchmark
-scripts/benchmark/benchmark_gpu.sh
+make hardware-tests HW=smoke
 ```
 
 ## Architecture-Specific Features
@@ -174,5 +175,4 @@ Our RTX 5090 (Blackwell architecture) provides:
 
 1. Read component-specific documentation for deeper understanding
 2. Review optimization guides in `docs/optimizations/`
-3. Run benchmarks to verify your setup
-4. Explore inference configurations in `docs/inference/`
+3. Explore inference configurations in `docs/inference/`

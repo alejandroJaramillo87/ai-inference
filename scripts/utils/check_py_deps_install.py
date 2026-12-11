@@ -32,44 +32,24 @@ EXIT_SUCCESS = 0
 EXIT_FAILURE = 1
 EXIT_USAGE = 2
 
-# Key AI packages: display name -> (import name, required).
-# Import name differs from the distribution name for several packages. Optional
-# packages (required=False) report WARN rather than ERROR when absent; vllm lives
-# in the GPU containers and is not necessarily installed in the host env.
+# Key packages: display name -> (import name, required).
+# The required set is pyproject.toml's core dependencies other than torch, which
+# check_pytorch_gpu_setup covers; tests/utils/test_check_py_deps.py holds the two
+# equal. Every import name here is also its distribution name. Optional packages
+# (required=False) report WARN rather than ERROR when absent; vllm lives in the GPU
+# containers and is not necessarily installed in the host env.
 KEY_PACKAGES = {
-    "transformers": ("transformers", True),
-    "accelerate": ("accelerate", True),
-    "datasets": ("datasets", True),
-    "huggingface_hub": ("huggingface_hub", True),
-    "bitsandbytes": ("bitsandbytes", True),
-    "peft": ("peft", True),
-    "sentence_transformers": ("sentence_transformers", True),
+    "torchvision": ("torchvision", True),
     "vllm": ("vllm", False),
-}
-
-# Distribution names for importlib.metadata.version() when they differ from the
-# import name used above.
-DIST_NAMES = {
-    "huggingface_hub": "huggingface-hub",
-    "sentence_transformers": "sentence-transformers",
-}
-
-# Import-time stderr signatures that indicate a package imported but its native/CUDA
-# backend failed to load. Import "succeeds" so a naive check reports OK; we translate
-# these into a clean WARN instead. Maps a signature substring -> short reason.
-BACKEND_ERROR_SIGNATURES = {
-    "Configured CUDA binary not found": "CUDA backend unavailable",
-    "library load error": "native backend load error",
 }
 
 
 def quiet_import(module_name: str) -> tuple[Any | None, str]:
     """Import a module, capturing its import-time warnings and stderr.
 
-    Heavy AI packages print warnings (pynvml FutureWarning via torch) or full
-    tracebacks (bitsandbytes with a missing CUDA binary) at import time even when the
-    import itself succeeds. Capturing keeps that noise out of the tool's output while
-    letting the caller inspect it.
+    Heavy packages print warnings (pynvml FutureWarning via torch) at import time
+    even when the import itself succeeds. Capturing keeps that noise out of the
+    tool's output while letting the caller inspect it.
 
     Returns:
         (module or None if import failed, captured stderr text).
@@ -86,9 +66,8 @@ def quiet_import(module_name: str) -> tuple[Any | None, str]:
 
 def _pkg_version(import_name: str) -> str | None:
     """Return the installed distribution version, or None if unavailable."""
-    dist = DIST_NAMES.get(import_name, import_name)
     try:
-        return version(dist)
+        return version(import_name)
     except PackageNotFoundError:
         return None
 
@@ -205,7 +184,7 @@ def check_pytorch_gpu_setup(out: Printer) -> dict[str, Any]:
                 )
                 out.line("    Solution: install a torch build with sm_120 (cu130)")
 
-        # bf16 support (relevant for Blackwell inference/training precision)
+        # bf16 support (relevant for Blackwell inference precision)
         result["bf16_supported"] = torch.cuda.is_bf16_supported()
         if result["bf16_supported"]:
             out.ok(f"bfloat16 support: {result['bf16_supported']}", indent=2)
@@ -237,7 +216,7 @@ def check_pytorch_gpu_setup(out: Printer) -> dict[str, Any]:
 
 
 def check_key_packages(out: Printer) -> dict[str, dict[str, Any]]:
-    """Check key AI package availability, versions, and native-backend health.
+    """Check key package availability and versions.
 
     Returns:
         Mapping of package name to {installed, version, required, warning}.
@@ -247,24 +226,14 @@ def check_key_packages(out: Printer) -> dict[str, dict[str, Any]]:
 
     packages: dict[str, dict[str, Any]] = {}
     for name, (import_name, required) in KEY_PACKAGES.items():
-        module, noise = quiet_import(import_name)
+        module, _ = quiet_import(import_name)
         imported = module is not None
         # Distribution metadata is independent of importability: a package
-        # whose import raises (bitsandbytes without torch) is still
+        # whose import raises (torchvision against a broken torch) is still
         # installed, and telling the operator to install it misdiagnoses.
         pkg_version = _pkg_version(import_name)
         installed = imported or pkg_version is not None
-
-        # Detect a package that imported but whose native/CUDA backend failed to load
-        # (e.g. bitsandbytes with a missing libbitsandbytes_cuda*.so).
-        warning = None
-        if imported:
-            for signature, reason in BACKEND_ERROR_SIGNATURES.items():
-                if signature in noise:
-                    warning = reason
-                    break
-        elif installed:
-            warning = "import failed"
+        warning = "import failed" if installed and not imported else None
 
         packages[name] = {
             "installed": installed,
@@ -282,11 +251,6 @@ def check_key_packages(out: Printer) -> dict[str, dict[str, Any]]:
             out.line(
                 "    Solution: fix the import error (often a missing "
                 "dependency such as torch), not a reinstall"
-            )
-        elif installed and warning:
-            out.warn(f"{name}:{version_suffix} ({warning})", indent=2)
-            out.line(
-                f"    Solution: reinstall {name} matching the installed CUDA (cu130)"
             )
         elif installed:
             out.ok(
@@ -310,9 +274,9 @@ def check_running_interpreter(out: Printer) -> bool:
     fact about the environment, and is indistinguishable from a genuinely broken
     install. Refuse instead of answering the wrong question.
 
-    Any virtual environment passes, not this project's alone: the interp and
-    training images run their own at /opt/venv, and the agent sandbox at
-    /opt/pyenv.
+    Any virtual environment passes, not this project's alone: a
+    `make worktree-<name>` checkout carries its own .venv, and which packages an
+    environment holds is the question the checks below answer.
     """
     if sys.prefix != sys.base_prefix:
         return True

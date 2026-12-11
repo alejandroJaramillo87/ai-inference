@@ -62,7 +62,7 @@ int main() {
     // Test 1: Single large allocation and deallocation
     PRINT_RUN("Test 1: Single large allocation");
     {
-        const char* test_file = "/tmp/zen5_munmap_test1.dat";
+        const char* test_file = "/tmp/cpu_munmap_test1.dat";
         if (!create_large_file(test_file, LARGE_SIZE)) {
             return 1;
         }
@@ -120,9 +120,9 @@ int main() {
         void* addresses[NUM_FILES];
         int fds[NUM_FILES];
         const char* filenames[NUM_FILES] = {
-            "/tmp/zen5_munmap_test2a.dat",
-            "/tmp/zen5_munmap_test2b.dat",
-            "/tmp/zen5_munmap_test2c.dat"
+            "/tmp/cpu_munmap_test2a.dat",
+            "/tmp/cpu_munmap_test2b.dat",
+            "/tmp/cpu_munmap_test2c.dat"
         };
 
         // Map multiple files
@@ -185,7 +185,7 @@ int main() {
     // Test 3: Unmap with incorrect size (should still work)
     PRINT_RUN("Test 3: Unmap with incorrect size");
     {
-        const char* test_file = "/tmp/zen5_munmap_test3.dat";
+        const char* test_file = "/tmp/cpu_munmap_test3.dat";
         if (!create_large_file(test_file, LARGE_SIZE)) {
             return 1;
         }
@@ -235,8 +235,8 @@ int main() {
     // Test 4: Mix of large and small allocations
     PRINT_RUN("Test 4: Mixed size allocations");
     {
-        const char* large_file = "/tmp/zen5_munmap_large.dat";
-        const char* small_file = "/tmp/zen5_munmap_small.dat";
+        const char* large_file = "/tmp/cpu_munmap_large.dat";
+        const char* small_file = "/tmp/cpu_munmap_small.dat";
 
         // Create large file (should trigger hugepage)
         if (!create_large_file(large_file, LARGE_SIZE)) {
@@ -297,7 +297,7 @@ int main() {
     // Test 5: Double munmap (second call should not crash)
     PRINT_RUN("Test 5: Double munmap protection");
     {
-        const char* test_file = "/tmp/zen5_double_munmap.dat";
+        const char* test_file = "/tmp/cpu_double_munmap.dat";
         if (!create_large_file(test_file, LARGE_SIZE)) {
             return 1;
         }
@@ -349,7 +349,7 @@ int main() {
     // Test 6: Partial unmapping (unmap middle portion)
     PRINT_RUN("Test 6: Partial unmapping attempt");
     {
-        const char* test_file = "/tmp/zen5_partial_unmap.dat";
+        const char* test_file = "/tmp/cpu_partial_unmap.dat";
         if (!create_large_file(test_file, LARGE_SIZE)) {
             return 1;
         }

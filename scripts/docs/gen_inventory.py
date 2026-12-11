@@ -21,27 +21,19 @@ the marker so no table of READMEs has to be kept in step:
     <!-- inventory:dirs:start -->     one row per child directory: a link to
                                       its README and that README's first
                                       sentence; a directory the root
-                                      .gitignore anchors (`/logs/`) is an
+                                      .gitignore anchors (`/out/`) is an
                                       output, not a row
     <!-- inventory:pages:start -->    one row per sibling *.md except the
                                       README: a link and its first sentence
-    <!-- inventory:scripts:start -->  one row per *.sh, *.py and *.mjs: the
-                                      script and the first sentence of its
-                                      header comment or docstring
-    <!-- inventory:contracts:start --> one row per *.json contract: its
-                                      description's first sentence and the
-                                      direction its writers and readers imply
+    <!-- inventory:scripts:start -->  one row per *.sh and *.py: the script
+                                      and the first sentence of its header
+                                      comment or docstring
     <!-- inventory:roles:start -->    one row per .claude/agents/*.md: tools
                                       and the frontmatter description
     <!-- inventory:commands:start --> one row per .claude/commands/*.md
     <!-- inventory:skills:start -->   one row per .claude/skills/*/SKILL.md
     <!-- inventory:fragments:start --> one row per *.mk: its `##@` section
                                       title and the targets `make help` lists
-    <!-- inventory:rust:start -->     one row per *.rs under the crate's src/,
-                                      recursively: the path, its `#[test]`
-                                      count, the first sentence of its banner
-    <!-- inventory:rust_tests:start --> one row per *.rs under the crate's
-                                      tests/: the same three columns
     <!-- inventory:build:start -->    one row per Dockerfile* and entrypoint
                                       script in a build context: the file and
                                       the first sentence of its header comment
@@ -57,7 +49,9 @@ the hand-written prose around them alone. A file with no docstring, a page with
 no description paragraph, or a child directory with no README is an error
 naming it: the source is the input, and a row cannot be invented for a source
 that does not supply one. That last error is what makes a hub README's table
-the rule that every directory under it is documented.
+the rule that every directory under it is documented. A child directory holding
+nothing but pruned caches, such as the `__pycache__` a deleted package leaves in
+a checkout, is not a row.
 
 With no README argument the script finds every README in the tree that carries
 a marker pair. --check regenerates in memory and diffs against what is
@@ -70,7 +64,6 @@ from __future__ import annotations
 import argparse
 import ast
 import difflib
-import json
 import os
 import re
 import sys
@@ -88,13 +81,10 @@ KINDS = (
     "dirs",
     "pages",
     "scripts",
-    "contracts",
     "roles",
     "commands",
     "skills",
     "fragments",
-    "rust",
-    "rust_tests",
     "build",
 )
 MARKER = re.compile(r"<!-- inventory:(\w+):(start|end) -->")
@@ -108,14 +98,11 @@ PRUNE_DIRS = {
     "__pycache__",
     ".ruff_cache",
     ".pytest-tmp",
-    # Docusaurus's cache under site/, gitignored and rebuilt by every site build;
-    # it carries a JSON copy of each page, including pages since deleted.
-    ".docusaurus",
 }
 
 # The files a scripts table lists, and how each carries its purpose: a docstring
-# for Python, a leading `#` block for shell, a leading `/* */` block for a module.
-SCRIPT_SUFFIXES = (".sh", ".py", ".mjs")
+# for Python, a leading `#` block for shell.
+SCRIPT_SUFFIXES = (".sh", ".py")
 
 # What a build table lists: a service directory's Dockerfiles, named
 # `Dockerfile.<service>`, and the entrypoint scripts beside them. A Dockerfile
@@ -129,14 +116,6 @@ ROSTER_SOURCES = {
     "skills": (".claude/skills", "*/SKILL.md"),
 }
 
-# The language a contract's writer or reader path implies. Anything else, such
-# as an upstream config.json or a transcript under docs/, is upstream.
-LANGUAGES = (
-    (re.compile(r"rust-harness\b"), "Rust"),
-    (re.compile(r"(interp|training|common|tests)\b"), "Python"),
-)
-LANGUAGE_ORDER = ("Rust", "Python", "Upstream")
-
 # A make fragment's section title, and a rule `make help` lists: the awk in
 # make/help.mk prints a rule when its recipe line carries `##`, so the table
 # reads the same two comment shapes and nothing else.
@@ -145,21 +124,14 @@ HELP_RULE = re.compile(r"^([a-zA-Z0-9_][a-zA-Z0-9_-]*)\s*:.*?##")
 
 # A header line that is only a filename, or opens with one and a separator: the
 # older scripts name themselves before saying what they do, and a few name a
-# file they were once called. A Rust banner opens `name — sentence` with the
-# `.rs` usually dropped, so a bare name counts too, but only with a dash after
-# it: a bare word followed by prose is the prose. A Dockerfile is named by its
-# prefix and a service suffix, so that shape counts as a filename as well.
+# file they were once called. A Dockerfile is named by its prefix and a service
+# suffix, so that shape counts as a filename as well.
 FILENAME_LINE = re.compile(
-    r"(?:(?:[\w.-]+\.(sh|py|mjs|rs)|Dockerfile(?:\.[\w-]+)?)\s*(--?|—|:)?"
-    r"|[\w-]+\s*(--|—))\s*"
+    r"(?:[\w.-]+\.(sh|py)|Dockerfile(?:\.[\w-]+)?)\s*(--?|—|:)?\s*"
 )
 
-# The attributes that mark a Rust test function, in a source file's inline
-# `#[cfg(test)]` module or an integration test file.
-RUST_TEST = re.compile(r"#\[(?:tokio::)?test(?:\([^)]*\))?\]")
-
 # A sentence ends at a period followed by whitespace or end of text. The
-# lookahead is what keeps `training/models/head_loss.py:` and `0.5` from ending
+# lookahead is what keeps `scripts/agents/guard.sh:` and `0.5` from ending
 # one, which is most of the periods in these docstrings.
 SENTENCE_END = re.compile(r"\.(?=\s|$)")
 
@@ -291,36 +263,11 @@ def shell_comments(lines: list[str]) -> list[str]:
     return block
 
 
-def module_comments(lines: list[str]) -> list[str]:
-    """The text of a JavaScript module's leading `/* */` block."""
-    block: list[str] = []
-    inside = False
-    for line in lines:
-        stripped = line.strip()
-        if not inside:
-            if stripped.startswith("/*"):
-                inside = True
-                stripped = stripped[2:].strip()
-                if stripped:
-                    block.append(stripped)
-            elif stripped:
-                break
-            continue
-        if "*/" in stripped:
-            break
-        block.append(stripped[1:] if stripped.startswith("*") else stripped)
-    return block
-
-
 def script_sentence(path: Path, root: Path) -> str:
     if path.suffix == ".py":
         return module_sentence(path, root)
     lines = path.read_text(encoding="utf-8").splitlines()
-    if path.suffix == ".sh" or path.name.startswith(DOCKERFILE_PREFIX):
-        comments = shell_comments(lines)
-    else:
-        comments = module_comments(lines)
-    return header_paragraph(comments, path, root)
+    return header_paragraph(shell_comments(lines), path, root)
 
 
 def rows_build(directory: Path, root: Path) -> list[Row]:
@@ -333,80 +280,12 @@ def rows_build(directory: Path, root: Path) -> list[Row]:
     ]
 
 
-def rust_row(path: Path, crate: Path, root: Path) -> Row:
-    """One Rust file: its path under the crate, its test count, its banner's sentence."""
-    text = path.read_text(encoding="utf-8")
-    comments = module_comments(text.splitlines())
-    sentence = header_paragraph(comments, path, root)
-    count = len(RUST_TEST.findall(text))
-    return (path.relative_to(crate).as_posix(), str(count), sentence)
-
-
-def rows_rust(directory: Path, root: Path) -> list[Row]:
-    """Every source file under the crate's src/, the bin/ and module directories included."""
-    src = directory / "src"
-    return [rust_row(path, directory, root) for path in sorted(src.rglob("*.rs"))]
-
-
-def rows_rust_tests(directory: Path, root: Path) -> list[Row]:
-    """The crate's integration tests: a file there with no test in it is an error."""
-    rows = []
-    for path in sorted((directory / "tests").glob("*.rs")):
-        row = rust_row(path, directory, root)
-        if row[1] == "0":
-            raise ValueError(f"{path.relative_to(root)} declares no test")
-        rows.append(row)
-    return rows
-
-
 def rows_scripts(directory: Path, root: Path) -> list[Row]:
     return [
         (path.name, script_sentence(path, root))
         for path in sorted(directory.iterdir())
         if path.is_file() and path.suffix in SCRIPT_SUFFIXES
     ]
-
-
-def language(entry: str) -> str:
-    for pattern, name in LANGUAGES:
-        if pattern.match(entry):
-            return name
-    return "Upstream"
-
-
-def who(entries: list[str], verb: str) -> str:
-    """`Rust and Python write`, or `Python reads`: the languages, then the verb."""
-    found = {language(entry) for entry in entries}
-    names = [name for name in LANGUAGE_ORDER if name in found]
-    if len(names) == 1:
-        return f"{names[0]} {verb}s"
-    return f"{', '.join(names[:-1])} and {names[-1]} {verb}"
-
-
-def direction(contract: dict[str, object]) -> str:
-    """`Rust writes, Python reads`, derived from the writers and readers lists."""
-    writers = contract.get("writers") or []
-    readers = contract.get("readers") or []
-    if not isinstance(writers, list) or not writers:
-        raise ValueError("no writers")
-    if not isinstance(readers, list) or not readers:
-        return f"{who(writers, 'write')}, no reader yet"
-    return f"{who(writers, 'write')}, {who(readers, 'read')}"
-
-
-def rows_contracts(directory: Path, root: Path) -> list[Row]:
-    rows: list[Row] = []
-    for path in sorted(directory.glob("*.json")):
-        contract = json.loads(path.read_text(encoding="utf-8"))
-        text = contract.get("description")
-        if not isinstance(text, str) or not text.strip():
-            raise ValueError(f"{path.relative_to(root)} has no description")
-        try:
-            heading = direction(contract)
-        except ValueError as exc:
-            raise ValueError(f"{path.relative_to(root)} has {exc}") from None
-        rows.append((path.name, first_sentence(text), heading))
-    return rows
 
 
 def frontmatter(path: Path) -> dict[str, str]:
@@ -485,13 +364,12 @@ def rows_modules(directory: Path, root: Path) -> list[Row]:
 
 
 def ignored_dirs(root: Path) -> set[Path]:
-    """Directories the root .gitignore anchors and ignores whole, as `/logs/` does.
+    """Directories the root .gitignore anchors and ignores whole, as `/out/` would.
 
-    Those are outputs a command writes into the checkout (exported transcripts,
-    harness sessions, generated ladder references), never a place a reader is
-    sent, so a hub table lists none of them. Only the anchored, glob-free,
-    trailing-slash form is read: git is absent from a contained sandbox, and a
-    pattern any more general than a path would need git to evaluate.
+    Those are outputs a command writes into the checkout, never a place a reader
+    is sent, so a hub table lists none of them. Only the anchored, glob-free,
+    trailing-slash form is read: this script reads the tree without git, and a
+    pattern any more general than a path would need git's matcher to evaluate.
     """
     gitignore = root / ".gitignore"
     if not gitignore.is_file():
@@ -507,6 +385,22 @@ def ignored_dirs(root: Path) -> set[Path]:
     return ignored
 
 
+def holds_files(directory: Path) -> bool:
+    """True when a file sits anywhere under the directory outside a pruned subtree.
+
+    Deleting a package leaves its `__pycache__` directories in every checkout
+    that ever imported it, and a build leaves `target/`; git does not track
+    either, so the directory survives the deletion holding nothing but caches.
+    Testing only the immediate children would see a `data/` subdirectory beside
+    `__pycache__/` and list a directory with nothing in it to read.
+    """
+    for _dirpath, dirnames, filenames in os.walk(directory):
+        dirnames[:] = [d for d in dirnames if d not in PRUNE_DIRS]
+        if filenames:
+            return True
+    return False
+
+
 def child_dirs(directory: Path, root: Path) -> list[Path]:
     """Child directories a hub table lists: not pruned, hidden or ignored, not empty once pruned."""
     children = []
@@ -517,7 +411,7 @@ def child_dirs(directory: Path, root: Path) -> list[Path]:
         if child.name.startswith("."):
             # Tool state and configuration, not a place a reader is sent.
             continue
-        if not any(entry.name not in PRUNE_DIRS for entry in child.iterdir()):
+        if not holds_files(child):
             continue
         children.append(child)
     return children
@@ -547,13 +441,10 @@ ROWS = {
     "dirs": rows_dirs,
     "pages": rows_pages,
     "scripts": rows_scripts,
-    "contracts": rows_contracts,
     "roles": lambda directory, root: rows_roster("roles", root),
     "commands": lambda directory, root: rows_roster("commands", root),
     "skills": lambda directory, root: rows_roster("skills", root),
     "fragments": rows_fragments,
-    "rust": rows_rust,
-    "rust_tests": rows_rust_tests,
     "build": rows_build,
 }
 
@@ -575,9 +466,6 @@ def render_table(kind: str, rows: list[Row]) -> str:
     elif kind == "build":
         lines = ["| File | Purpose |", "|------|---------|"]
         lines += [f"| `{n}` | {cell(s)} |" for n, s in rows]
-    elif kind == "contracts":
-        lines = ["| Contract | Seam | Direction |", "|----------|------|-----------|"]
-        lines += [f"| [{n}]({n}) | {cell(s)} | {d} |" for n, s, d in rows]
     elif kind == "roles":
         lines = ["| Role | Tools | Does |", "|------|-------|------|"]
         lines += [f"| `{n}` | {t} | {cell(s)} |" for n, t, s in rows]
@@ -590,10 +478,6 @@ def render_table(kind: str, rows: list[Row]) -> str:
     elif kind == "fragments":
         lines = ["| Fragment | Section | Targets |", "|----------|---------|---------|"]
         lines += [f"| `{n}` | {cell(s)} | {t} |" for n, s, t in rows]
-    elif kind in ("rust", "rust_tests"):
-        last = "Purpose" if kind == "rust" else "Covers"
-        lines = [f"| File | Tests | {last} |", "|------|-------|--------|"]
-        lines += [f"| `{n}` | {c} | {cell(s)} |" for n, c, s in rows]
     else:
         lines = ["| Document | Covers |", "|----------|--------|"]
         lines += [f"| [{n}]({n}) | {cell(s)} |" for n, s in rows]

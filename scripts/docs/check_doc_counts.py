@@ -46,9 +46,6 @@ PRUNE_DIRS = {
     "__pycache__",
     ".ruff_cache",
     ".pytest-tmp",
-    # Docusaurus's cache under site/, gitignored and rebuilt by every site build;
-    # it carries a JSON copy of each page, including pages since deleted.
-    ".docusaurus",
 }
 
 # A heading whose text ends in a parenthesised integer. H1 is excluded: a document
@@ -64,9 +61,9 @@ FENCE = re.compile(r"^(?:\s*)(?:```|~~~)")
 # Decoding (2025)" heads a prose section and counts nothing.
 YEAR_MIN, YEAR_MAX = 1900, 2100
 
-# A runbook's progress line, per docs/verification/README.md. Trailing prose after
-# the closing `**` is allowed: rust-harness.md continues the sentence past its own
-# tally to say which entries are blocked.
+# A runbook's progress line, per docs/verification/protocol.md. Trailing prose
+# after the closing `**` is allowed: a runbook may continue the sentence past its
+# own tally to say which entries are blocked.
 TALLY = re.compile(
     r"^\*\*Entries:\s*(\d+)\s+verified,\s*(\d+)\s+blocked,\s*(\d+)\s+pending,"
     r"\s*of\s*(\d+)\.\*\*"
@@ -175,10 +172,10 @@ def count_statuses(text: str) -> tuple[dict[str, int], list[tuple[int, str]]]:
     """Status lines by kind, and every (line number, word) naming no known kind.
 
     Status lines are the only countable thing here. Entry numbering is not: it is
-    neither contiguous nor one-per-entry, so interp.md reaches its 13 entries via
-    an interstitial I.harvest-crash-recovery with no I.workbench-build. Headings are not either, because a parent
-    entry may carry no status of its own -- rust-harness.md RH.9 heads RH.9a
-    through RH.9d, each of which has one.
+    neither contiguous nor one-per-entry, since a retired entry leaves a gap and
+    an interstitial entry (HS.2a) has no number of its own. Headings are not
+    either, because a parent entry may carry no status of its own -- a parent
+    HS.2 heading HS.2a through HS.2c, each of which has one.
 
     An unrecognized word is returned rather than dropped. Ignoring it would make
     a typo (`Status: VERIFED`) read as an entry with no status at all, which is
@@ -205,7 +202,7 @@ def iter_docs(root: Path) -> list[Path]:
     Nothing is exempt. A frozen record must still agree with itself: its counts
     describe rows it carries, not a tree that has moved on since.
     """
-    found = []
+    found: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in PRUNE_DIRS]
         found.extend(Path(dirpath) / n for n in filenames if n.endswith(".md"))

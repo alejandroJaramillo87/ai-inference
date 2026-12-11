@@ -15,7 +15,7 @@
 #include <cpuid.h>
 #endif
 
-namespace zen5_turbo {
+namespace cpu_optimizer {
 
 // Check if current CPU supports AVX-512 Foundation
 bool has_avx512_support() {
@@ -93,11 +93,11 @@ void validate_cpu_or_exit() {
     if (!has_avx512_support()) {
         char vendor[13];
         get_cpu_vendor(vendor);
-        fprintf(stderr, "[%s] ERROR: CPU does not support AVX-512\n", ZEN5_OPTIMIZER_NAME);
-        fprintf(stderr, "[%s] Detected CPU vendor: %s\n", ZEN5_OPTIMIZER_NAME, vendor);
-        fprintf(stderr, "[%s] This optimizer requires AVX-512 support:\n", ZEN5_OPTIMIZER_NAME);
-        fprintf(stderr, "[%s]   - AMD: Zen 4 (Ryzen 7000+), Zen 5 (Ryzen 9000+)\n", ZEN5_OPTIMIZER_NAME);
-        fprintf(stderr, "[%s]   - Intel: Skylake-X, Ice Lake, Sapphire Rapids, etc.\n", ZEN5_OPTIMIZER_NAME);
+        fprintf(stderr, "[%s] ERROR: CPU does not support AVX-512\n", CPU_OPTIMIZER_NAME);
+        fprintf(stderr, "[%s] Detected CPU vendor: %s\n", CPU_OPTIMIZER_NAME, vendor);
+        fprintf(stderr, "[%s] This optimizer requires AVX-512 support:\n", CPU_OPTIMIZER_NAME);
+        fprintf(stderr, "[%s]   - AMD: Zen 4 (Ryzen 7000+), Zen 5 (Ryzen 9000+)\n", CPU_OPTIMIZER_NAME);
+        fprintf(stderr, "[%s]   - Intel: Skylake-X, Ice Lake, Sapphire Rapids, etc.\n", CPU_OPTIMIZER_NAME);
         exit(1);
     }
 
@@ -110,4 +110,4 @@ void validate_cpu_or_exit() {
     DEBUG_PRINT("  AVX-512 VNNI: %s", vnni ? "yes" : "no");
 }
 
-} // namespace zen5_turbo
+} // namespace cpu_optimizer

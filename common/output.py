@@ -1,9 +1,7 @@
-"""Styled CLI output per .styles/PYTHON_OUTPUT_STYLE.md, shared by all package CLIs.
+"""Styled CLI output per .styles/PYTHON_OUTPUT_STYLE.md, shared by the repository's Python scripts.
 
-A front-end over the observability logging core (common/obs, roadmap
-OBS-3): every status call renders the human line on standard error and
-emits a structured file record through the core. Standard output stays
-reserved for --json payloads.
+Every status call renders one human line on standard error. Standard output
+stays reserved for --json payloads.
 """
 
 from __future__ import annotations
@@ -11,26 +9,12 @@ from __future__ import annotations
 import os
 import sys
 
-from common.obs import core as obs_core
-
-# File-record level for each status tag; the tag itself survives in the
-# record's status field.
-_LEVEL_FOR_TAG = {
-    "OK": "info",
-    "WARN": "warning",
-    "ERROR": "error",
-    "INFO": "info",
-    "RUN": "info",
-    "SKIP": "info",
-}
-
 
 class Printer:
     """Styled status output. Colorized for a TTY, plain otherwise.
 
-    Human lines go to stderr; stdout is reserved for machine output. In
-    quiet mode (e.g. --json) the human line is suppressed but the
-    structured record is still written.
+    Human lines go to stderr; stdout is reserved for machine output. Quiet
+    mode (e.g. --json) suppresses the human line.
     """
 
     def __init__(self, quiet: bool = False) -> None:
@@ -51,12 +35,6 @@ class Printer:
             self._nc = ""
 
     def _status(self, tag: str, message: str, indent: int = 0) -> None:
-        obs_core.emit(
-            _LEVEL_FOR_TAG.get(tag, "info"),
-            message,
-            console=False,
-            status=tag,
-        )
         if self.quiet:
             return
         color = self._c.get(tag, "")
@@ -82,11 +60,6 @@ class Printer:
         self._status("SKIP", m, indent)
 
     def line(self, message: str = "") -> None:
-        """Plain line (headers, blank lines) — human line suppressed when quiet.
-
-        Blank spacing lines produce no file record; they carry no content.
-        """
-        if message:
-            obs_core.emit("info", message, console=False)
+        """Plain line (headers, blank lines) — suppressed when quiet."""
         if not self.quiet:
             print(message, file=sys.stderr)

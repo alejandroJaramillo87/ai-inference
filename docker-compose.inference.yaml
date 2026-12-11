@@ -16,14 +16,14 @@ services:
     cpuset: "0-15"
     environment:
       - SERVER_PORT=8001
-      - MODEL_PATH=${LLAMA_CPU_MODEL:-${LLAMA_ZEN5_MODEL}}
-      # Interpolated, not literal, because `bench run --arm t12:THREADS=12` sets this in
-      # the compose subprocess environment and a literal would swallow it -- both arms
-      # would run 16 and the comparison would report a clean null on an A/B that measured
-      # nothing. The two stay independent rather than the batch size defaulting to the
-      # thread count, because they drive different llama-server flags -- --threads is the
-      # decode lever and --threads-batch the prompt-processing one -- so an arm that means
-      # to move both says so (`--arm t12:THREADS=12,THREADS_BATCH=12`).
+      - MODEL_PATH=${LLAMA_CPU_MODEL}
+      # Interpolated, not literal, because an A/B arm sets THREADS=12 in the compose
+      # environment and a literal would swallow it -- both arms would run 16 and the
+      # comparison would report a clean null on an A/B that measured nothing. The two
+      # stay independent rather than the batch size defaulting to the thread count,
+      # because they drive different llama-server flags -- --threads is the decode lever
+      # and --threads-batch the prompt-processing one -- so an arm that means to move
+      # both sets both (THREADS=12 THREADS_BATCH=12).
       - THREADS=${THREADS:-16}
       - THREADS_BATCH=${THREADS_BATCH:-16}
       # Weight repacking (docker/llama-cpu/entrypoint.cpu.sh) as an A/B arm. The
@@ -32,16 +32,13 @@ services:
       - NO_REPACK=${NO_REPACK:-true}
       # Hugepage wrapper (docker/llama-cpu/entrypoint.cpu.sh) as an A/B arm rather than a
       # constant: HUGEPAGES=off runs the same image without the LD_PRELOAD, which is the
-      # control arm `python -m bench` compares against.
+      # control arm of an A/B comparison.
       - HUGEPAGES=${HUGEPAGES:-on}
     ports:
       - "127.0.0.1:8001:8001"
     read_only: true
     volumes:
       - /mnt/ai-data/models/:/app/models:ro
-      # Wikitext-2 corpus for scripts/benchmark/test_perplexity.sh, mounted from the
-      # committed copy; the script reads the same directory on the host
-      - ./scripts/benchmark/datasets:/app/datasets:ro
       - /sys:/sys:ro
     networks:
       - ai-network
@@ -155,43 +152,6 @@ services:
       timeout: 10s
       retries: 5
       start_period: 300s # vLLM needs time to load the model
-
-  
-  # Open WebUI Service
-  open-webui:
-    # Pinned to the stable release channel by digest (immutable). Re-resolve with
-    # `docker buildx imagetools inspect ghcr.io/open-webui/open-webui:latest` to update.
-    image: ghcr.io/open-webui/open-webui:latest@sha256:a26effeb220e132482bf7e0560b3404843e7bc40d23051144e062960df8df6b0
-    container_name: open-webui
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    ports:
-      - "127.0.0.1:3000:8080" # Access WebUI from http://localhost:3000 (localhost only)
-    read_only: true
-    volumes:
-      - open-webui-data:/app/backend/data
-    networks:
-      - ai-network
-    # Backend service configuration
-    environment:
-      # API endpoint configuration
-      - 'OPENAI_API_BASE_URL=http://llama-gpu:8002/v1'
-      # Internal API access
-      - 'OPENAI_API_KEY=NONE'
-      # Model configuration import
-      - 'WEBUI_IMPORTS=[{"name":"qwen3 coder","model":"qwen3 coder","baseURL":"http://llama-gpu:8002/v1","apiKey":"NONE"}]'
-      # WEBUI_SECRET_KEY intentionally unset: open-webui auto-generates a strong key
-      # and persists it to the data volume. Do not set a literal key in this file.
-    # depends_on:
-    #   llama-gpu:
-    #     condition: service_healthy # Wait for the GPU service to be healthy before starting
-
-# Persistent storage
-volumes:
-  open-webui-data:
 
 # Service network
 networks:

@@ -61,7 +61,7 @@ bool run_test_case(const TestCase& test) {
     printf("  Expected: %s\n",
            test.should_use_hugepages ? "Use hugepages" : "Regular mmap");
 
-    const char* test_file = "/tmp/zen5_boundary_test.dat";
+    const char* test_file = "/tmp/cpu_boundary_test.dat";
 
     // Create test file
     if (!create_test_file(test_file, test.size)) {
@@ -182,7 +182,7 @@ int main() {
 
     // Special case: partial mapping test
     PRINT_RUN("Testing: Partial mapping of 1.5GB file");
-    const char* test_file = "/tmp/zen5_boundary_test.dat";
+    const char* test_file = "/tmp/cpu_boundary_test.dat";
     size_t file_size = THRESHOLD + (THRESHOLD / 2);  // 1.5 GB
 
     if (create_test_file(test_file, file_size)) {
@@ -211,7 +211,7 @@ int main() {
 
     // Test 7: MAP_FIXED flag (should bypass hugepage optimization)
     PRINT_RUN("Testing: MAP_FIXED flag handling");
-    test_file = "/tmp/zen5_fixed_test.dat";
+    test_file = "/tmp/cpu_fixed_test.dat";
     file_size = THRESHOLD + (THRESHOLD / 2);  // 1.5 GB
 
     if (create_test_file(test_file, file_size)) {
@@ -245,7 +245,7 @@ int main() {
     // Test 8: Hugepage fallback (when hugepages unavailable)
     PRINT_RUN("Testing: Hugepage allocation fallback");
     printf("  Simulating scenario where MAP_HUGETLB would fail\n");
-    test_file = "/tmp/zen5_fallback_test.dat";
+    test_file = "/tmp/cpu_fallback_test.dat";
     file_size = THRESHOLD + (THRESHOLD / 2);  // 1.5 GB
 
     if (create_test_file(test_file, file_size)) {

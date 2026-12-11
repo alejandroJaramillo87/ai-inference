@@ -246,12 +246,6 @@ sudo dmesg | grep nvidia
    uv run pytest -m hw_smoke tests/hardware/
    ```
 
-3. **Monitor Performance**
-   ```bash
-   # Benchmark to ensure consistent performance
-   scripts/benchmark/benchmark_gpu.sh
-   ```
-
 ## Server vs Desktop Drivers
 
 We specifically chose server-oriented configurations:

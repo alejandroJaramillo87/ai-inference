@@ -1,6 +1,6 @@
 # AI engineering CPU Docker implementation
 
-Explanation of the AMD Zen 5 optimized Dockerfile for CPU-based AI model inference on the AMD Ryzen 9950X workstation, detailing the multi-stage build process, zen5_optimizer integration, and AVX-512 performance optimizations.
+Explanation of the AMD Zen 5 optimized Dockerfile for CPU-based AI model inference on the AMD Ryzen 9950X workstation, detailing the multi-stage build process, cpu_optimizer integration, and AVX-512 performance optimizations.
 
 > Note: This document explains the actual implementation in `docker/llama-cpu/Dockerfile.cpu` and `docker/llama-cpu/entrypoint.cpu.sh`. The Dockerfile and entrypoint are the source of truth; this document follows them.
 
@@ -13,7 +13,7 @@ Explanation of the AMD Zen 5 optimized Dockerfile for CPU-based AI model inferen
    1. [Base image selection](#base-image-selection)
    2. [AMD Zen 5 compiler configuration](#amd-zen-5-compiler-configuration)
    3. [System dependencies installation](#system-dependencies-installation)
-   4. [zen5_optimizer library](#zen5_optimizer-library)
+   4. [cpu_optimizer library](#cpu_optimizer-library)
    5. [llama.cpp compilation](#llamacpp-compilation)
 3. [Stage 2: runtime environment](#stage-2-runtime-environment)
    1. [Runtime base image](#runtime-base-image)
@@ -44,7 +44,7 @@ The CPU Docker implementation uses a multi-stage build strategy optimized for th
 - **Multi-stage build**: Separates compilation dependencies from runtime requirements.
 - **Shared base image**: Both stages derive from `debian:trixie-slim` so glibc and libgomp stay in sync between build and runtime.
 - **AMD Zen 5 optimization**: Compiler flags target the znver5 architecture.
-- **zen5_optimizer library**: Hugepage support via LD_PRELOAD for reduced TLB pressure.
+- **cpu_optimizer library**: Hugepage support via LD_PRELOAD for reduced TLB pressure.
 - **AVX-512 native**: Explicit VNNI, VBMI, and BF16 extensions enabled via cmake.
 - **Pinned llama.cpp**: The source commit is pinned by SHA for reproducible builds.
 - **Security hardening**: Non-root user execution and minimal runtime dependencies.
@@ -62,12 +62,12 @@ The CPU Docker implementation uses a multi-stage build strategy optimized for th
 ARG BASE_IMAGE=debian:trixie-slim@sha256:28de0877c2189802884ccd20f15ee41c203573bd87bb6b883f5f46362d24c5c2
 
 # --- Stage 1: The Builder ---
-# Compiles llama.cpp with hugepage optimization (AVX-512 + zen5_optimizer)
+# Compiles llama.cpp with hugepage optimization (AVX-512 + cpu_optimizer)
 FROM ${BASE_IMAGE} AS builder
 
 LABEL stage="builder"
 ```
-- **Purpose**: Provides a minimal Debian environment with the toolchain required to compile llama.cpp and the zen5_optimizer library.
+- **Purpose**: Provides a minimal Debian environment with the toolchain required to compile llama.cpp and the cpu_optimizer library.
 - **Shared base**: Builder and runtime both use `${BASE_IMAGE}`, keeping the glibc and libgomp versions identical across stages and avoiding runtime symbol mismatches.
 - **Digest pinning**: already done — the default is digest-pinned in the Dockerfile, so a
   build is reproducible without any extra step. To move it deliberately, re-resolve with
@@ -110,23 +110,23 @@ RUN apt-get update && \
 
 **Package selection**
 - **gcc-14/g++-14**: Compiler suite with znver5 support, available directly from the trixie stable repository. No third-party or unstable apt source is required.
-- **cmake**: Build system for llama.cpp and zen5_optimizer.
+- **cmake**: Build system for llama.cpp and cpu_optimizer.
 - **git**: Clones the llama.cpp source.
 - **ca-certificates**: Certificate bundle for HTTPS clones.
 - **libomp-dev**: OpenMP development libraries for parallel processing.
 - **libssl-dev/pkg-config**: Build dependencies for the OpenSSL-based HTTPS path in llama.cpp.
 
-### zen5_optimizer library
+### cpu_optimizer library
 
 **CMake-based hugepage optimization**
 
-The hugepage optimization is provided by `zen5_optimizer`, a library that intercepts mmap() calls for large allocations:
+The hugepage optimization is provided by `cpu_optimizer`, a library that intercepts mmap() calls for large allocations:
 
 ```dockerfile
-# Build zen5_optimizer library (hugepage support via LD_PRELOAD)
-COPY docker/llama-cpu/hugepages/CMakeLists.txt /tmp/zen5_optimizer/
-COPY docker/llama-cpu/hugepages/src/ /tmp/zen5_optimizer/src/
-RUN cd /tmp/zen5_optimizer && \
+# Build cpu_optimizer library (hugepage support via LD_PRELOAD)
+COPY docker/llama-cpu/hugepages/CMakeLists.txt /tmp/cpu_optimizer/
+COPY docker/llama-cpu/hugepages/src/ /tmp/cpu_optimizer/src/
+RUN cd /tmp/cpu_optimizer && \
     cmake -B build \
         -DCMAKE_C_COMPILER=gcc-14 \
         -DCMAKE_CXX_COMPILER=g++-14 \
@@ -134,13 +134,13 @@ RUN cd /tmp/zen5_optimizer && \
         -DENABLE_HUGEPAGES=ON \
         -DENABLE_DEBUG_PRINT=OFF && \
     cmake --build build --config Release -j$(nproc) && \
-    cp build/libzen5_optimizer.so /tmp/libzen5_optimizer.so && \
-    echo "Built libzen5_optimizer.so (hugepage optimization)"
+    cp build/libcpu_optimizer.so /tmp/libcpu_optimizer.so && \
+    echo "Built libcpu_optimizer.so (hugepage optimization)"
 ```
 
 **Source files**
 - `docker/llama-cpu/hugepages/CMakeLists.txt`: Build configuration.
-- `docker/llama-cpu/hugepages/src/zen5_optimizer.cpp`: Main entry point.
+- `docker/llama-cpu/hugepages/src/cpu_optimizer.cpp`: Main entry point.
 - `docker/llama-cpu/hugepages/src/cpu_validator.cpp` and `docker/llama-cpu/hugepages/src/cpu_validator.h`: CPU feature validation.
 - `docker/llama-cpu/hugepages/src/memory/hugepage_wrapper.cpp`: mmap() interception.
 - `docker/llama-cpu/hugepages/src/config.h`: Configuration headers.
@@ -163,7 +163,7 @@ The library intercepts mmap() calls for allocations of 1GB or larger and uses MA
 **Runtime activation**
 The entrypoint script activates the library via LD_PRELOAD:
 ```bash
-export LD_PRELOAD="/app/libzen5_optimizer.so"
+export LD_PRELOAD="/app/libcpu_optimizer.so"
 ```
 
 ### llama.cpp compilation
@@ -231,7 +231,7 @@ The former libcurl build option is no longer set. Upstream replaced libcurl with
 # --- Stage 2: The Final Runtime Image ---
 FROM ${BASE_IMAGE}
 
-LABEL description="llama.cpp with hugepage optimization (AVX-512 + zen5_optimizer)"
+LABEL description="llama.cpp with hugepage optimization (AVX-512 + cpu_optimizer)"
 ```
 - **Shared base**: The runtime reuses the same `${BASE_IMAGE}` (`debian:trixie-slim`) as the builder, guaranteeing matching glibc and libgomp versions.
 - **Runtime focus**: The stage installs only the shared libraries required to run the server, keeping the attack surface small.
@@ -280,14 +280,14 @@ The runtime copies only the server binary and the shared libraries it links agai
 COPY --from=builder --chown=appuser:appuser /tmp/llama.cpp/build/bin/llama-server /app/server
 # Copy the shared libraries llama-server links against (libllama, libggml*, libmtmd)
 COPY --from=builder --chown=appuser:appuser /tmp/llama.cpp/build/bin/*.so* /app/
-# Copy zen5_optimizer library for hugepage support
-COPY --from=builder --chown=appuser:appuser /tmp/libzen5_optimizer.so /app/
+# Copy cpu_optimizer library for hugepage support
+COPY --from=builder --chown=appuser:appuser /tmp/libcpu_optimizer.so /app/
 COPY --chmod=755 --chown=appuser:appuser docker/llama-cpu/entrypoint.cpu.sh /app/entrypoint.sh
 ```
 
 - **/app/server**: The `llama-server` binary, renamed to `server` for entrypoint compatibility.
 - **/app/*.so***: The shared libraries the server links against (libllama, libggml*, libmtmd), copied explicitly rather than via a wholesale `bin/*` copy.
-- **/app/libzen5_optimizer.so**: The hugepage optimization library.
+- **/app/libcpu_optimizer.so**: The hugepage optimization library.
 - **/app/entrypoint.sh**: The parameterized startup script.
 
 **Environment configuration**
@@ -305,14 +305,14 @@ ENTRYPOINT ["/app/entrypoint.sh"]
 ```
 
 **OpenMP configuration**
-- **LD_LIBRARY_PATH=/app**: Locates `libzen5_optimizer.so` and the copied shared libraries.
+- **LD_LIBRARY_PATH=/app**: Locates `libcpu_optimizer.so` and the copied shared libraries.
 - **OMP_PROC_BIND=spread**: Distributes threads across cores for better cache utilization.
 - **OMP_PLACES=cores**: Binds threads to physical cores.
 - **OMP_NUM_THREADS**: Set dynamically by the entrypoint from the THREADS variable.
 
 ## Entrypoint configuration
 
-The entrypoint script (`docker/llama-cpu/entrypoint.cpu.sh`) builds a `CMD_ARGS` bash array, gating optional flags on environment variables, then execs the server. It validates the model file, enables the zen5_optimizer via LD_PRELOAD, and reports memory status before loading.
+The entrypoint script (`docker/llama-cpu/entrypoint.cpu.sh`) builds a `CMD_ARGS` bash array, gating optional flags on environment variables, then execs the server. It validates the model file, enables the cpu_optimizer via LD_PRELOAD, and reports memory status before loading.
 
 ### Required environment variables
 
@@ -416,7 +416,7 @@ The final array is executed with `exec "${CMD_ARGS[@]}"`, replacing the shell pr
 
 **Entrypoint responsibilities**
 - Validates that the model file exists before starting, exiting with an error otherwise.
-- Enables the zen5_optimizer via LD_PRELOAD.
+- Enables the cpu_optimizer via LD_PRELOAD.
 - Reports memory status, including hugepage counters from `/proc/meminfo`, before the model loads.
 - Sets `OMP_NUM_THREADS` to match the THREADS variable.
 
@@ -464,7 +464,7 @@ AVX-512 is enabled via cmake flags rather than CFLAGS for precise control:
 
 **Memory management strategy**
 - **Memory locking**: `--mlock` prevents model data from being swapped to disk.
-- **Hugepage allocation**: The zen5_optimizer uses 2MB pages for allocations of 1GB or larger.
+- **Hugepage allocation**: The cpu_optimizer uses 2MB pages for allocations of 1GB or larger.
 - **Batch processing**: Batch sizes of 2048 (logical) and 512 (physical) for the Zen 5 memory subsystem.
 - **Context management**: A 32768-token context balances memory usage and capacity.
 - **KV cache reuse**: `--cache-reuse 256` for repeated prompt prefixes.
@@ -493,8 +493,8 @@ The `llama-cpu` service in `docker-compose.inference.yaml` adds further constrai
 **File structure**
 - `/docker/llama-cpu/Dockerfile.cpu`: Multi-stage Dockerfile implementation.
 - `/docker/llama-cpu/entrypoint.cpu.sh`: Parameterized server startup script.
-- `/docker/llama-cpu/hugepages/CMakeLists.txt`: zen5_optimizer build configuration.
-- `/docker/llama-cpu/hugepages/src/`: zen5_optimizer source files.
+- `/docker/llama-cpu/hugepages/CMakeLists.txt`: cpu_optimizer build configuration.
+- `/docker/llama-cpu/hugepages/src/`: cpu_optimizer source files.
 - `/docker-compose.inference.yaml`: Container orchestration with security hardening.
 
 **Integration with the AI workstation**

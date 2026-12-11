@@ -19,8 +19,8 @@ an inventory marker is regenerated in memory and diffed against what is
 committed, with the difference printed rather than only reported. Second, the
 hubs are complete: under each root in HUB_ROOTS, the root README carries a
 `dirs` table, and every child directory carries a README with an inventory
-table of its own. A new subpackage, test directory, scripts directory or
-crate therefore fails the gate until it is documented. Third, the documentation
+table of its own. A new test directory, scripts directory or build context
+therefore fails the gate until it is documented. Third, the documentation
 tree is routed all the way down: every directory under DOCS_ROOT has a README
 that carries a `dirs` table when it has subdirectories and a `pages` table
 when it has pages beside it, which is the README shape
@@ -46,13 +46,11 @@ GENERATOR = Path(__file__).resolve().parent / "gen_inventory.py"
 
 # The directories whose children must each be documented. Adding one here is
 # the whole cost of extending the rule; the generator already renders any README.
+# A hub must have children: common/ holds one module and no subdirectory, so its
+# README carries a modules table and it is not a hub.
 HUB_ROOTS = (
     "tests",
-    "training",
-    "common",
     "scripts",
-    "interp",
-    "rust-harness",
     "docker",
 )
 

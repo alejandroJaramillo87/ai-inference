@@ -2,8 +2,8 @@
 
 Host-environment reporters: which Pythons are installed, whether the AI dependencies and
 the repository's optimizations are present, how the two SSDs are used, and whether the
-PyTorch GPU stack imports. All run in a sandbox, where they report what is absent rather
-than failing; `tests/utils/` drives two of them.
+PyTorch GPU stack imports. All also run off the workstation, where they report what is
+absent rather than failing; `tests/utils/` drives two of them.
 
 ## Scripts
 

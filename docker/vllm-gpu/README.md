@@ -29,6 +29,7 @@ acceptance check, never a functional change in the same step.
 
 ## Consumers
 
-- `make up` starts the service with the rest of the inference stack.
+- `make up vllm-gpu` starts the service. It does not run beside llama-gpu: vLLM reserves
+  85% of the card by default, and `make up` refuses to start one while the other is running.
 - [../../docs/sandbox/docker_vllm_gpu_overview.md](../../docs/sandbox/docker_vllm_gpu_overview.md)
   explains the image in detail.

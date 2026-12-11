@@ -23,21 +23,24 @@ page is the reasoning behind it.
 The effective Claude Code policy is the union of `.claude/settings.json` and
 `.claude/settings.local.json`. Only the first is version-controlled. The local file is
 git-ignored, so it is per-checkout state that never reaches a review, never reaches a
-branch, and is destroyed with the worktree it grew in. `scripts/agents/preflight-scan.sh`
-inspects it anyway, because being local is not the same as being trusted.
+branch, and is destroyed with the worktree it grew in. Being local does not make it inert:
+Claude Code applies it on top of the tracked file.
 
-- `settings.json` holds standing policy: every `deny`, every `ask`, and the allows that
-  describe how work is done in this repository regardless of who is doing it. Anything
-  that should survive a worktree, or that anyone else should inherit, belongs here.
-- `settings.local.json` holds only what is specific to one checkout or one image, such as
-  an absolute interpreter path inside the sandbox.
+- `settings.json` holds standing policy: every `deny`, every `ask`, the allows that
+  describe how work is done in this repository regardless of who is doing it, and the
+  hook that runs `scripts/agents/guard.sh` before every Bash, Read, Edit and Write call.
+  Anything that should survive a worktree, or that anyone else should inherit, belongs
+  here.
+- `settings.local.json` holds only what is specific to one checkout, such as an absolute
+  interpreter path on one machine.
 
 An allow accretes in the local file whenever a prompt is approved with "don't ask again",
 so it drifts toward being policy that nobody decided and nobody else can see. Re-read it
 periodically and empty it: promote what is genuinely policy into `settings.json`, and
-delete the rest. `tests/agents/test_settings.py` asserts the two do not overlap and that
-the key-material denies survive whatever the allow list grows into; it treats an absent
-local file as normal, because on a fresh clone that is the correct state.
+delete the rest. `tests/agents/test_settings.py` asserts the two do not overlap, that
+the key-material denies survive whatever the allow list grows into, and that the guard
+hook stays registered; it treats an absent local file as normal, because on a fresh clone
+that is the correct state.
 
 ## The quality campaign
 
@@ -56,8 +59,8 @@ measurement rules. They share one definition of the terms in
 
 Two roles are deliberately unable to write. `integrator` is the independent check between
 a batch and a commit, and `skeptic` adjudicates claims: an agent that can patch what it
-finds stops being either. That is also why neither carries `memory` on the Claude side,
-since enabling it grants Read, Write and Edit. `triage-agent` has no Bash for the same
+finds stops being either. That is also why neither carries `memory`, since enabling it
+grants Read, Write and Edit. `triage-agent` has no Bash for the same
 reason it has no Edit: it orders the work, it does not judge whether a finding is real.
 
 Two properties of the cadence matter more than the roles. Discovery is persisted into a
@@ -74,9 +77,8 @@ distinct from `remediator`: a remediator closes a verified finding and must show
 defect existed by watching a test fail first, whereas feature work has no prior red to
 reproduce. Its discipline comes instead from reading the governing `.styles/` guide before
 writing, expressing the requirement as a test, and reporting the gate's skip count rather
-than its exit code. It runs the Rust gate in the sandbox, because the image carries the
-pinned toolchain, and it is required to name the parts its run did not exercise rather
-than imply full coverage.
+than its exit code. It is required to name the parts its run did not exercise rather than
+imply full coverage.
 
 `doc-writer` is the same shape for prose: it reads `.styles/DOCUMENTATION_STYLE.md` before
 writing a README or a page, and is the role `/audit-docs` findings are handed to for
@@ -84,11 +86,11 @@ repair, since `doc-auditor` reports drift and does not fix it.
 
 ## Measurement
 
-`bench-runner` owns the benchmark protocol in the `benchmarking` skill and reports
-reproducible numbers. It cannot run a benchmark itself, because a benchmark needs the
-services and the GPU, so `/bench` keeps the human handshake in the main conversation and
-delegates only the reduction of the reported output. `perf-auditor` is the sandbox
-counterpart: runtime and memory cost of repo-local code, measured where it runs.
+`perf-auditor` measures the runtime and memory cost of repo-local code in the agent
+session, which runs off the workstation: its numbers describe that machine, so it leans on
+noise floors and allocation counts rather than wall clock. Measuring the running services
+needs the workstation and a human at it, so no role does it: it goes through the
+`verify-host` handshake in the main conversation.
 
 ## Host verification is a skill, not a role
 
@@ -107,5 +109,5 @@ exercises stale source and reports a false pass.
 ## Related
 
 - [README.md](README.md) — the generated roster, and the ladder these roles sit on
-- [workflows.md](workflows.md) — running a session, and the maintenance targets
-- [tooling-parity.md](tooling-parity.md) — the frontmatter translation and what each tool ignores
+- [workflows.md](workflows.md) — the worktree lifecycle for running sessions side by side
+- [../../AGENTS.md](../../AGENTS.md) — the execution environment every role runs in

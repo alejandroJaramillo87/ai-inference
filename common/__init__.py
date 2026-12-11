@@ -1,1 +1,1 @@
-"""Cross-tier utilities shared by the training and interp packages."""
+"""Shared Python utilities for the repository's scripts."""

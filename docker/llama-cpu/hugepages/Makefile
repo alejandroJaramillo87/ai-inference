@@ -1,4 +1,4 @@
-# Makefile for zen5_optimizer
+# Makefile for cpu_optimizer
 #
 # Simple Unix-style build system for AMD Zen 5 optimizer library.
 
@@ -15,11 +15,11 @@ TEST_DIR = tests
 PREFIX = /usr/local
 
 # Target library
-LIB_NAME = libzen5_optimizer.so
+LIB_NAME = libcpu_optimizer.so
 LIB_PATH = $(BUILD_DIR)/$(LIB_NAME)
 
 # Source files
-SOURCES = $(SRC_DIR)/zen5_optimizer.cpp \
+SOURCES = $(SRC_DIR)/cpu_optimizer.cpp \
           $(SRC_DIR)/memory/hugepage_wrapper.cpp \
           $(SRC_DIR)/cpu_validator.cpp
 
@@ -126,7 +126,7 @@ clean:
 
 # Show usage information
 help:
-	@echo "zen5_optimizer Makefile"
+	@echo "cpu_optimizer Makefile"
 	@echo ""
 	@echo "Targets:"
 	@echo "  all              - Build the library (default)"

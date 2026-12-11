@@ -1,47 +1,33 @@
-# AI experiments Labratory
+# Local LLM inference
 
-A model lab for reverse engineering language models, on one workstation: an RTX 5090 and
-an AMD Ryzen 9950X. The lab is built from four tiers. Inference serves models through
-llama.cpp for latency and vLLM for throughput. Training fine-tunes and pretrains them.
-Interpretability harvests their activations, trains probes and sparse autoencoders on
-them, and steers them. A Rust harness runs a Gemma 4 model in owned code so every one of
-those interventions can happen inside the forward pass rather than around it. Under all
-four, one observability layer records what every command did.
+Containerized LLM inference on one workstation, an RTX 5090 and an AMD Ryzen 9950X:
+llama.cpp on the CPU for latency, and llama.cpp or vLLM on the GPU, each serving an
+OpenAI-compatible API. Around the services sit the Claude Code tooling that agent sessions use against this
+repository, the scripts that provision and update the host, and the BIOS, OS and hardware
+tuning the services were measured under. Every service is containerized and pinned, and
+the Python environment is managed with uv.
 
-The work is experimental in the literal sense: a capability is built, then run on this
-hardware and measured, and the difference between those two states is tracked rather
-than assumed. Every tier is containerized and pinned, and the Python environment is
-managed with uv.
+## What is here
 
-## The tiers
+| Part | What it does | Start at |
+|------|--------------|----------|
+| Inference services | `llama-cpu`, `llama-gpu` and `vllm-gpu` serve published models, all defined in `docker-compose.inference.yaml` and started by name with `make up <service>`; the two GPU services do not run together | [docker/README.md](docker/README.md), [docs/inference/README.md](docs/inference/README.md) |
+| Huge-page test bed | The `LD_PRELOAD` library the `llama-cpu` image compiles in, which backs large model mappings with 2MB huge pages, with its own tests | [docker/llama-cpu/hugepages/README.md](docker/llama-cpu/hugepages/README.md) |
+| Agent tooling | The Claude Code roles, commands, skills and permission policy under `.claude/`, and the tool-call guard its hook runs; sessions run off the workstation | [docs/agents/README.md](docs/agents/README.md), [AGENTS.md](AGENTS.md) |
+| Host provisioning and updates | The NVIDIA driver, CUDA, cuDNN, Docker, the data SSD, security hardening and the uv-managed Python environment | [scripts/README.md](scripts/README.md), [docs/os/README.md](docs/os/README.md) |
+| Tuning | BIOS, OS and hardware configuration, and the measured effect of each optimization | [docs/optimizations/README.md](docs/optimizations/README.md) |
 
-| Tier | What it does | Its README |
-|------|--------------|------------|
-| Inference | Serves published models through llama.cpp on CPU and GPU and through vLLM, with the settings that were measured | [docker/README.md](docker/README.md) and the compose files beside this file |
-| Training | Supervised fine-tuning, continual pretraining and training from scratch, with export to the checkpoint the harness serves | [training/README.md](training/README.md) |
-| Interpretability | Activation harvesting, sparse autoencoders, probes, steering vectors and model organisms | [interp/README.md](interp/README.md) |
-| Rust harness | A single-binary coding harness with the inference runtime linked in, and the correctness ladder that holds it to `transformers` | [rust-harness/README.md](rust-harness/README.md) |
-| Observability | The run records, catalog and dashboard shared by every tier, in Python and in Rust | [common/obs/README.md](common/obs/README.md) |
-
-## What is proven
-
-More of this repository is built than proven, and the gap is tracked rather than hidden.
-Each tier has a verification runbook that is executed on the workstation, entry by entry,
-with the pasted output as the evidence; the state of every runbook and the ledger of
-defects they surfaced are in [docs/verification/README.md](docs/verification/README.md).
-Read that before reading a tier's code as a description of what works.
+`make help` lists every target, generated from `make/*.mk`.
 
 ## Where to read
 
-- **To build and run the harness or operate the interp tier**, read the documentation
-  site: [site/README.md](site/README.md) says how to serve it. It is written for a person
-  and does not overlap with the knowledge base.
 - **To change the repository**, read [docs/README.md](docs/README.md), the knowledge base.
   It is organized with agents as its first readers: one directory per topic, each with a
   README that indexes its pages, and every table of directories or pages rendered from the
   tree.
 - **To work here as an agent, or with one**, read [AGENTS.md](AGENTS.md) first. It carries
   the operating rules and routes every question to the document that owns it.
+- **To find code**, use the layout table below; every directory it names has a README.
 
 ## Layout
 
@@ -52,19 +38,36 @@ entry points and its traps.
 
 | Directory | Holds |
 |-----------|-------|
-| [common/](common/README.md) | The shared substrate under the Python tiers: styled CLI output, file hashing and atomic JSON writes, git provenance, the report envelope, serving helpers, and the observability package that records what every command did. |
+| [common/](common/README.md) | The shared Python substrate under the repository's scripts: one module, `output.py`, whose `Printer` renders the status vocabulary of `.styles/PYTHON_OUTPUT_STYLE.md`. |
 | [docker/](docker/README.md) | Build contexts and entrypoints, one directory per service. |
 | [docs/](docs/README.md) | The knowledge base for changing this repository, organized with agents as its first readers: every topic has one directory that owns it, that directory's README indexes its pages, and the tables that list directories or pages are rendered from the tree so they cannot drift. |
-| [interp/](interp/README.md) | The interpretability tier: activation harvesting to NVMe, sparse autoencoder training and evaluation, linear probes (capture, train, evaluate, export, monitor), steering-vector extraction and steered serving, and model organism generation, verification and sealing. |
 | [make/](make/README.md) | The Makefile fragments, one per subject, that the root `Makefile` includes. |
-| [rust-harness/](rust-harness/README.md) | The Rust workspace: a single-binary local coding harness with the Gemma 4 inference runtime linked in as a library crate, and the correctness ladder that holds that runtime to `transformers`. |
-| [schemas/](schemas/README.md) | The contracts the Rust harness (`/rust-harness/`) and the Python tiers (`/interp/`, `/common/`, `/training/`) agree on, one JSON file each, with the tests that enforce it named inside. |
-| [scripts/](scripts/README.md) | Host-side operational tooling: workstation provisioning and updates, the GPU preflight gates, benchmarking, agent-tooling checks, model header transcripts, the documentation gates and one browser check. |
-| [site/](site/README.md) | The user-facing documentation site for the repository's tiers, built with Docusaurus. |
-| [tests/](tests/README.md) | The whole-repository pytest suite: unit and branch tests for the three Python packages, the shell scripts under `scripts/` driven as subprocesses, the agent tooling and Make targets, the documentation gates, the model header transcripts, and a hardware tier that runs only on the workstation. |
-| [training/](training/README.md) | The training tier: the Python package that fine-tunes, continually pretrains and trains from scratch on this workstation, and exports what it trained as the merged HF checkpoint the rust harness serves and the interp tier captures from. |
+| [scripts/](scripts/README.md) | Operational tooling: workstation provisioning and updates (host-side), the agent tool-call guard (run in agent sessions) and the documentation gates. |
+| [tests/](tests/README.md) | The whole-repository pytest suite: unit tests for the `common/` package, the shell scripts under `scripts/` driven as subprocesses, the agent tooling and Make targets, the documentation gates, static checks of the inference compose file and `vllm-gpu` image, and a hardware tier that runs only on the workstation. |
 
 <!-- inventory:dirs:end -->
+
+## History
+
+Until 2026-12-10 this repository also held a training tier, an interpretability tier, a
+Rust inference harness, a Docusaurus documentation site, and the Gemma 4 model references
+they shared. They were removed to leave an inference repository, and nothing replaced
+them. Every removed file is still readable at commit `b6402ab`, the last commit before the
+removal:
+
+```bash
+git show b6402ab:<path>
+git checkout b6402ab -- <dir>
+```
+
+The first prints one file. The second restores one directory into the working tree and
+stages it, without committing anything.
+
+On 2026-12-11 the agent tooling was cut down to `.claude/` and the guard its hook runs,
+because agent sessions run off the workstation: the containerized agent sandbox and its
+egress proxy, the OpenCode configuration, the RunPod spend tooling, and the make targets
+that drove them were removed. They are readable the same way at commit `8c228cb`, the last
+commit that holds them.
 
 ## License
 

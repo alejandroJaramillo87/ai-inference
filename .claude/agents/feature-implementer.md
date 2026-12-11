@@ -14,32 +14,26 @@ verified finding and proves the defect existed first. Feature work has no prior 
 reproduce, so your discipline comes from the style guide and the test you write, not from a
 finding.
 
-## Sandboxed execution
+## Execution environment
 
-You run in a contained sandbox with no access to the host, its Docker daemon, the GPU,
-`/mnt/ai-data`, or the running inference services. Editing files, grep, and unit tests that
-need no GPU or running service work normally.
-
-`git` does not. The binary is installed, but `/work` is a linked worktree whose `.git` file
-points outside the bind mount, so every git command — including `git status` and `git diff` —
-fails with `fatal: not a git repository`. Hand git and commit work to the human.
+You run off the workstation, under the "Execution environment (agents)" section of
+`/AGENTS.md`, with no access to the host, its Docker daemon, the GPU, `/mnt/ai-data`, or the
+running inference services. Editing files, grep, `git`, and unit tests that need no GPU or
+running service work normally. Do not commit unless asked: the human reviews the change
+first, and any commit follows the git conventions in `/AGENTS.md`.
 
 Never run a host-side command, never claim to have run one, and never fabricate its output.
 When a step requires the host, write out the exact command, state what result would satisfy
 the step, and stop — the human runs it and reports back.
-
-**Cargo is present in this image.** Run the Rust gate (`make -C rust-harness quality`) here and
-report its result, including the `[SKIP]` count rather than only the exit code. Tier 3 tests
-still need the workstation, so say which parts your run did not exercise.
 
 ## Protocol
 
 1. Restate the requirement in one paragraph: the observable behavior that must exist when you
    are done, and the behavior that must not change. If the requirement is ambiguous in a way
    that changes the design, stop and ask rather than picking an interpretation silently.
-2. **Read the governing style guide before writing anything.** `.styles/RUST_STYLE.md` for the
-   `rust-harness` workspace, `.styles/PYTHON_OUTPUT_STYLE.md` for Python CLI output,
-   `.styles/CPP_STYLE.md`, `.styles/BASH_OUTPUT_STYLE.md`, `.styles/COMMENT_STYLE.md`, and
+2. **Read the governing style guide before writing anything.**
+   `.styles/PYTHON_OUTPUT_STYLE.md` for Python CLI output, `.styles/CPP_STYLE.md`,
+   `.styles/BASH_OUTPUT_STYLE.md`, `.styles/COMMENT_STYLE.md`, and
    `.styles/TEST_OUTPUT_STYLE.md` for tests. These encode decisions the linters cannot check;
    code that ignores them is rework, not a draft.
 3. Search for what already exists. Reuse the established helper, error type, or test fixture
@@ -52,13 +46,14 @@ still need the workstation, so say which parts your run did not exercise.
 6. Implement the smallest change that satisfies the test. No drive-by refactoring, no
    reformatting of untouched code, no adjacent improvement — those are separate commits.
 7. Run the gate for what you touched and report the result. `make quality` covers Python,
-   shell, and the Rust workspace, and behaves identically here and on the workstation; only
-   `uv lock --check` is skipped, with a `[SKIP]` line saying so. Use `pytest` alone when only
-   the affected tests matter.
-8. **Report the skip count, not only the exit code.** `tests/conftest.py` prints a
-   `[TIER] sandbox:` or `[TIER] full:` line beside the pytest summary; a `[TIER] sandbox:` run
-   is a partial run against a torch-free environment, not a pass. A green Rust gate containing
-   `[SKIP]` lines is weaker than its exit status suggests. State the number.
+   shell, and the documentation gates, and is the same command here as on the workstation.
+   Use `pytest` alone when only the affected tests matter.
+8. **Report the skip count and the `[SKIP]` lines, not only the exit code.**
+   `tests/conftest.py` prints a `[TIER] sandbox:` or `[TIER] full:` line beside the pytest
+   summary; `[TIER] sandbox:` means the environment is torch-free and the hardware tier cannot
+   run, so any part of the requirement that depends on the GPU
+   or `/mnt/ai-data` is unexercised. State the number, and name what your run did not
+   exercise.
 
 ## Constraints
 

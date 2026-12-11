@@ -12,7 +12,6 @@ Explanation of the multi-service AI inference orchestration implemented in docke
 2. [Service Architecture](#service-architecture)
    1. [CPU Inference Services](#cpu-inference-services)
    2. [GPU Inference Services](#gpu-inference-services)
-   3. [Web Interface Service](#web-interface-service)
 3. [Security Hardening](#security-hardening)
    1. [Capability Dropping](#capability-dropping)
    2. [Privilege Restrictions](#privilege-restrictions)
@@ -50,12 +49,12 @@ Explanation of the multi-service AI inference orchestration implemented in docke
 
 ## Implementation Overview
 
-The docker-compose.inference.yaml implements a multi-service AI inference platform with defense-in-depth security. The orchestration manages seven distinct services across CPU and GPU resources, implementing strict isolation boundaries while maintaining controlled inter-service communication.
+The docker-compose.inference.yaml implements a multi-service AI inference platform with defense-in-depth security. The orchestration manages three services across CPU and GPU resources, implementing strict isolation boundaries between them.
 
 **Key Security Features:**
 - **Service isolation**: Each AI model runs in its own security-hardened container
 - **Resource constraints**: Hard limits on CPU, memory, and GPU resources prevent DoS
-- **Network segmentation**: Custom bridge network with controlled communication paths
+- **Network segmentation**: A custom bridge network of its own, apart from the default bridge
 - **Filesystem immutability**: Read-only root filesystems prevent runtime tampering
 - **Capability stripping**: All unnecessary Linux capabilities removed from containers
 - **Privilege prevention**: No privilege escalation possible within containers
@@ -63,9 +62,14 @@ The docker-compose.inference.yaml implements a multi-service AI inference platfo
 **Service Distribution:**
 - **1 CPU inference container**: llama-cpu (16 threads on cores 0-15, 96GB RAM)
 - **2 GPU containers**: llama-gpu and vllm-gpu (RTX 5090, one consumer at a time)
-- **1 Web interface**: open-webui for secure user interaction
 
-The file declares no compose profiles, so `make up` brings up every service in it.
+The file declares no compose profiles. `make up <service>` starts the services it names
+and refuses to start the two GPU services together, or one while the other is running:
+vllm-gpu reserves 85% of the card by default (`GPU_MEMORY_UTILIZATION` in its
+entrypoint), so it cannot start beside a loaded llama-gpu. `make down <service>` stops and
+removes one service; a bare `make down` removes the whole stack, along with containers of
+services no longer in the file. A bare `docker compose -f docker-compose.inference.yaml up
+-d` still starts all three.
 
 ## Service Architecture
 
@@ -161,31 +165,6 @@ vllm-gpu:
   - `/app/.triton`: 2GB with exec for Triton JIT compilation
 - **Filesystem immutability**: Read-only root filesystem
 
-### Web Interface Service
-
-**open-webui Service Configuration**
-```yaml
-open-webui:
-  image: ghcr.io/open-webui/open-webui:latest@sha256:a26effeb...
-  security_opt:
-    - no-new-privileges:true
-  cap_drop:
-    - ALL
-  ports:
-    - "127.0.0.1:3000:8080"
-  read_only: true
-  volumes:
-    - open-webui-data:/app/backend/data
-```
-
-**User Interface Security:**
-- **External image**: Official open-webui container, pinned to the stable release by digest
-- **Port mapping**: Bound to 127.0.0.1 only; container port 8080 exposed as localhost:3000
-- **Read-only filesystem**: Prevents web interface tampering
-- **Persistent data**: Named volume for configuration persistence; open-webui auto-generates
-  and persists its `WEBUI_SECRET_KEY` here (no literal key set in compose)
-- **Hardening**: Runs with `no-new-privileges` and `cap_drop: ALL`, matching the other services
-
 ## Security Hardening
 
 ### Capability Dropping
@@ -258,7 +237,8 @@ llama-cpu:
 **Memory Management:**
 - **Hard limits**: Prevents memory exhaustion attacks
 - **OOM prevention**: Kernel OOM killer respects container limits
-- **Swap disabled**: Combined with memory locking for predictable performance
+- **Only llama-cpu is limited**: the GPU services declare no memory limit;
+  the file sets no swap limit either, so swap is governed by the host
 - **Buffer allocation**: Sufficient headroom for model operations
 
 ### GPU Resource Reservation
@@ -288,18 +268,18 @@ deploy:
 ```yaml
 networks:
   ai-network:
+    driver: bridge
+    internal: false
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
 ```
 
 **Network Security:**
-- **No explicit configuration**: the network is declared by name only, so Docker applies its
-  defaults — the `bridge` driver, a Compose-assigned subnet, and `internal: false`. Do not
-  rely on a fixed subnet; nothing in the file pins one
-- **Bridge driver**: Layer 2 isolation between containers, inherited from the default
-- **Not internal**: containers can reach the network for image pulls and outbound requests
-- **Contrast with the sibling stacks**: `docker-compose.agents.yaml:101` *does* pin a subnet
-  (172.31.0.0/16) and declares `internal: true` for its egress-controlled network, and
-  `docker-compose.training.yaml` marks `training-network` `internal: true`. The inference
-  network is deliberately the permissive one
+- **Bridge driver**: Layer 2 isolation between containers
+- **Pinned subnet**: 172.20.0.0/16, declared explicitly
+- **Not internal**: containers can reach the network for image pulls and outbound requests;
+  nothing in the file restricts egress
 
 ### Port Security
 
@@ -309,28 +289,19 @@ ports:
   - "127.0.0.1:8001:8001"  # llama-cpu
   - "127.0.0.1:8002:8002"  # llama-gpu
   - "127.0.0.1:8003:8003"  # vllm-gpu
-  - "127.0.0.1:3000:8080"  # open-webui
 ```
 
 **Access Control:**
-- **Localhost restriction**: All services, including the web UI, bind to 127.0.0.1 only
+- **Localhost restriction**: All services bind to 127.0.0.1 only
 - **No external exposure**: Prevents remote exploitation
 - **Explicit binding**: 127.0.0.1 prefix ensures local-only access
 
 ### Service Discovery
 
-**Internal DNS Resolution**
-Services communicate using container names:
-```yaml
-environment:
-  - 'OPENAI_API_BASE_URL=http://llama-gpu:8002/v1'
-```
-
-**Communication Patterns:**
-- **Service names**: Containers resolve via Docker's internal DNS
-- **Direct routing**: No external DNS dependency
-- **Port consistency**: Internal ports match service configuration
-- **API compatibility**: OpenAI-compatible endpoints for standardization
+No service calls another, so none is configured with another's address. Each serves an
+OpenAI-compatible API, and a client on the host calls it on its published loopback port
+(8001, 8002 or 8003). Docker's internal DNS would resolve the service names on
+`ai-network`, but nothing in the stack uses it.
 
 ## Volume Security
 
@@ -351,18 +322,13 @@ volumes:
 ### Logs
 
 No service mounts a host log directory. Container stdout is read with `make logs` (the
-Docker json driver holds it), and the structured observability records the Python tiers
-write go to `/mnt/ai-data/logs`, identity-mounted by the training and interp stacks. Nothing
-in the inference stack writes into the worktree.
+Docker json driver holds it). Nothing in the inference stack writes into the worktree.
 
 **Additional llama-cpu Volumes**
 ```yaml
 volumes:
-  - ./scripts/benchmark/datasets:/app/datasets:ro  # Wikitext-2 corpus
-  - /sys:/sys:ro                                   # Read-only sysfs access
+  - /sys:/sys:ro  # Read-only sysfs access
 ```
-- **Dataset access**: Read-only; `scripts/benchmark/test_perplexity.sh` reads the same
-  directory on the host, so the two cannot diverge
 - **System info**: Read-only access to kernel sysfs for hardware information
 
 ### Temporary Storage
@@ -410,15 +376,19 @@ read_only: true
 ### User Namespacing
 
 **Non-Root Execution**
-Containers implement non-root users (configured in Dockerfiles):
-- **llama-cpu**: Runs as appuser
-- **llama-gpu**: Runs as appuser
-- **vllm-gpu**: Runs as appuser
+Each built image creates an `appuser` in its Dockerfile, and the compose file overrides it
+for the two GPU services:
+- **llama-cpu**: Runs as `appuser`, the Dockerfile's `USER`
+- **llama-gpu**: Runs as `${UID:-1000}:${GID:-1000}`, the compose `user:` key, which
+  replaces the image's `appuser`
+- **vllm-gpu**: Runs as `${UID:-1000}:${GID:-1000}`, the same override
 
 **Security Benefits:**
-- **Privilege separation**: Container compromise doesn't grant root
-- **UID mapping**: Container UIDs isolated from host UIDs
-- **File ownership**: Proper ownership for mounted volumes
+- **Privilege separation**: Container compromise does not grant root
+- **No UID remapping**: No user-namespace remapping is configured, so a container UID is the
+  same number on the host; the GPU services run as `UID`:`GID` from the env file (default
+  1000:1000), meant to match the host user, so that Nsight output on the
+  `/mnt/ai-data/benchmarks/nsys` bind mount is writable
 - **Audit compliance**: Non-root execution best practice
 
 ### Security Options
@@ -478,10 +448,8 @@ restart: unless-stopped
 ### Service Dependencies
 
 **Dependency Management**
-While explicit depends_on is commented out, services implement:
-- **Health-based startup**: Services wait for dependencies via health checks
-- **Network readiness**: Internal DNS ensures service discovery
-- **Retry logic**: Applications handle temporary unavailability
+No service declares `depends_on`, and none calls another: each serves its own API on its
+own port, so start order does not matter.
 
 ## Environment Configuration
 
@@ -491,14 +459,14 @@ While explicit depends_on is commented out, services implement:
 ```yaml
 environment:
   - SERVER_PORT=8001
-  - MODEL_PATH=${LLAMA_MODEL:-${LLAMA_ZEN5_MODEL}}
-  - THREADS=16
-  - THREADS_BATCH=16
+  - MODEL_PATH=${LLAMA_CPU_MODEL}
+  - THREADS=${THREADS:-16}
+  - THREADS_BATCH=${THREADS_BATCH:-16}
 ```
 
 **Configuration Management:**
 - **Port specification**: Explicit port configuration for clarity
-- **Model path variable**: External configuration via .env file with LLAMA_ZEN5_MODEL fallback
+- **Model path variable**: External configuration via .env file (LLAMA_CPU_MODEL)
 - **Thread optimization**: Matches physical core allocation (16 cores)
 - **Batch processing**: Optimized for CPU architecture
 
@@ -522,7 +490,7 @@ environment:
 **Environment Variable Usage**
 ```yaml
 # llama-cpu
-MODEL_PATH=${LLAMA_MODEL:-${LLAMA_ZEN5_MODEL}}
+MODEL_PATH=${LLAMA_CPU_MODEL}
 
 # llama-gpu
 MODEL_PATH=${LLAMA_GPU_MODEL}
@@ -533,7 +501,6 @@ MODEL_PATH=${VLLM_GPU_MODEL}
 
 **Path Strategy:**
 - **External configuration**: .env file contains actual paths
-- **Fallback support**: llama-cpu uses LLAMA_ZEN5_MODEL if LLAMA_MODEL unset
 - **Deployment flexibility**: Easy model switching without compose changes
 - **Security**: Paths validated by containers at startup
 - **Consistency**: Standardized MODEL_PATH variable across services
@@ -576,7 +543,7 @@ The docker-compose.inference.yaml implements security through:
 
 1. **Process Isolation**: Each service runs in isolated container namespace
 2. **Resource Limits**: CPU, memory, and GPU resources strictly controlled
-3. **Network Segmentation**: Custom bridge network with controlled communication
+3. **Network Segmentation**: A custom bridge network of its own, apart from the default bridge
 4. **Filesystem Security**: Read-only roots with selective write mounts
 5. **Capability Management**: Minimal capabilities with explicit dropping
 6. **Health Monitoring**: Automatic detection and recovery from failures
@@ -587,7 +554,7 @@ The docker-compose.inference.yaml implements security through:
 - **Dockerfiles**: Provide build-time security configuration
 - **Environment variables**: Enable runtime configuration without rebuilds
 - **Volume mounts**: Separate code and models; nothing writable in the worktree
-- **Network policies**: Control inter-service communication
+- **Network**: One bridge network for the stack, with ports published on loopback only
 - **Health endpoints**: Enable orchestration and monitoring
 
 **Security Validation:**

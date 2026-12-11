@@ -45,21 +45,17 @@ traps, and a pointer to the living page. It does not restate the living page.
 
 **Anything that lists files is generated from them.** A table of test modules, of a
 package's modules, of a directory's scripts, of a hub's directories, of a documentation
-directory's pages, of the contracts under `schemas/`, of the agents, commands and skills
-under `.claude/`, of the Makefile fragments under `make/`, of a Rust crate's sources and
-integration tests or of a build context's Dockerfiles and entrypoints under `docker/` is
-rendered by
-`scripts/docs/gen_inventory.py` from what each source already carries: a module
-docstring's first sentence, a script's header comment, a contract's `description`, a
-definition's frontmatter, a fragment's `##@` section and `##` help comments, a Rust
-file's leading banner and its test attributes, a Dockerfile's leading `#` block, or the
+directory's pages, of the agents, commands and skills under `.claude/`, of the Makefile
+fragments under `make/` or of a build context's Dockerfiles and entrypoints under `docker/`
+is rendered by `scripts/docs/gen_inventory.py` from what each source already carries: a
+module docstring's first sentence, a script's header comment, a definition's frontmatter,
+a fragment's `##@` section and `##` help comments, a Dockerfile's leading `#` block, or the
 description paragraph under a README's title. The table is committed so its reader needs no tooling, and the gate regenerates it
 in memory and diffs. A directory under a hub without a README, or with a README that
 carries no table, fails the gate, which is what makes the hub tables the rule that
 everything under them is documented. Under `docs/` the rule is by shape rather than by
 hub: every directory has a README, with a `dirs` table when it has subdirectories and a
-`pages` table when it has pages, so the router reaches every page. The same pattern renders the site's reference pages
-from `--help` and from the argparse parser.
+`pages` table when it has pages, so the router reaches every page.
 
 **A table of contents is generated from the headings it indexes.** A document over 500
 words with four or more sections carries one, between a `<!-- toc:start -->` and
@@ -96,7 +92,7 @@ prompt is tagged `console`.
 
 ## The gates
 
-Fourteen scripts under `scripts/docs/` run in `make quality`, in this order, cheapest first.
+Eleven scripts under `scripts/docs/` run in `make quality`, in this order, cheapest first.
 Each fails the build on its finding and prints the file, the line and the remedy.
 
 | Gate | Fails when |
@@ -108,17 +104,13 @@ Each fails the build on its finding and prints the file, the line and the remedy
 | `check_kb_refs.py` | a known-bug id cited in source or docs has no ledger row |
 | `check_runbook_entries.py` | a verification entry names a test that does not exist, or is `VERIFIED` without evidence |
 | `check_runbook_ids.py` | a runbook's entry ids and its Table of Contents disagree |
-| `check_surface_census.py` | a rust-harness binary or flag appears in no runbook |
 | `check_group_pin_parity.py` | one package carries two different exact pins in `pyproject.toml` |
 | `check_command_prompts.py` | a command block carries a shell prompt marker |
-| `check_site_reference.py` | a generated rust-harness reference page disagrees with the `Flag` literals it came from |
-| `check_site_interp_reference.py` | a generated interp reference page disagrees with the argparse literals it came from |
 | `check_inventory.py` | a generated README table disagrees with the tree, or a directory under a hub has no README with one |
 | `check_toc.py` | a generated table of contents disagrees with its document's headings, or a living document over the threshold carries none |
 
-Four generators feed them: `gen_site_reference.py` and `gen_site_interp_reference.py`
-through `make site-gen`, and `gen_inventory.py` and `gen_toc.py` by hand on the README or
-the document that changed. Each
+Two generators feed them, `gen_inventory.py` and `gen_toc.py`, run by hand on the README
+or the document that changed. Each
 gate has a test of the same name under `tests/docs/` that pins its classifier on the real
 tokens that motivated each rule and ends with the gate run over the whole repository, so a
 stale document fails `make test` as well as `make quality`.
@@ -126,7 +118,7 @@ stale document fails `make test` as well as `make quality`.
 ## What this costs a contributor
 
 - A new test module: one docstring sentence, then regenerate its README's table.
-- A new test directory or training subpackage: a README with a marker pair.
+- A new test directory: a README with a marker pair.
 - A rename: one entry in the retired-names table.
 - A path or target that is absent on purpose: one allowlist entry with its reason.
 - A new documentation page: a description paragraph under its title, which the directory's

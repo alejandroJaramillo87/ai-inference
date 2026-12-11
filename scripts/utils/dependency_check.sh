@@ -340,26 +340,20 @@ except ImportError:
         echo "uv: Not installed"
     fi
 
-    # Check key AI packages
+    # Check key Python packages
     # Single interpreter start (imports all packages) instead of one `uv run`
     # per package, which spawns a fresh interpreter each time. Python emits a
     # "status<TAB>name" line per package; the shell colorizes via print helpers.
     echo
-    echo "Key AI Packages:"
+    echo "Key Python Packages:"
     PKG_STATUS=$(uv run --project "$PROJECT_ROOT" --no-sync python - <<'PYEOF' 2>/dev/null
 import importlib
-# Map display name -> import name (differ for hyphenated distributions)
-packages = {
-    "transformers": "transformers",
-    "accelerate": "accelerate",
-    "datasets": "datasets",
-    "huggingface-hub": "huggingface_hub",
-    "bitsandbytes": "bitsandbytes",
-    "deepspeed": "deepspeed",
-}
-for name, module in packages.items():
+# The core dependencies in pyproject.toml other than torch, which the PyTorch
+# check above covers. Each import name is also its distribution name.
+packages = ["torchvision"]
+for name in packages:
     try:
-        importlib.import_module(module)
+        importlib.import_module(name)
         print(f"OK\t{name}")
     except Exception:
         print(f"MISSING\t{name}")
@@ -414,23 +408,15 @@ echo "Transparent Huge Pages: $THP_ENABLED"
 NUMA_NODES=$(lscpu | grep "NUMA node(s):" | awk '{print $3}')
 echo "NUMA Nodes: $NUMA_NODES"
 
-# HF Hub fast-transfer toggle (hf-transfer is a project dependency; the env var
-# activates it for accelerated model downloads).
-if [ "${HF_HUB_ENABLE_HF_TRANSFER:-}" = "1" ]; then
-    print_ok "HF_HUB_ENABLE_HF_TRANSFER: enabled"
-else
-    print_info "HF_HUB_ENABLE_HF_TRANSFER: not set (downloads use default transfer)"
-fi
-
-# Memory Allocator - Container Check (zen5_optimizer only)
+# Memory Allocator - Container Check (cpu_optimizer only)
 echo "Memory Allocator (CPU Container):"
 if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^llama-cpu$"; then
-    ZEN5_LOADED=$(docker exec llama-cpu cat /proc/1/maps 2>/dev/null | grep -c "libzen5_optimizer" || echo "0")
-    if [ "$ZEN5_LOADED" -gt 0 ]; then
-        print_ok "  zen5_optimizer: loaded (hugepage mmap interception)"
+    OPTIMIZER_LOADED=$(docker exec llama-cpu cat /proc/1/maps 2>/dev/null | grep -c "libcpu_optimizer" || echo "0")
+    if [ "$OPTIMIZER_LOADED" -gt 0 ]; then
+        print_ok "  cpu_optimizer: loaded (hugepage mmap interception)"
         ((PASS_COUNT++))
     else
-        print_error "  zen5_optimizer: not loaded"
+        print_error "  cpu_optimizer: not loaded"
         ((FAIL_COUNT++))
     fi
 else
